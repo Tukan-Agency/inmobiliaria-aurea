@@ -54,7 +54,7 @@
     },
     "googleAnalyticsId": {
       "type": "string",
-      "regex": "^(G-[A-Z0-9]+)?$"
+      "regex": "^ *((G|GTM|g|gtm)-[A-Za-z0-9]+)? *$"
     },
     "allowSearchIndexing": {
       "type": "boolean",

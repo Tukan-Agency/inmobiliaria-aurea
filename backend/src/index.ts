@@ -40,7 +40,7 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
     siteUrl: { label: 'Dominio público del sitio', description: 'Con https y sin barra final: https://markenses.com.gt. Se usa en el sitemap y en las URLs canónicas' },
     googleSiteVerification: { label: 'Verificación de Google Search Console', description: 'Solo el código del meta tag (content="...")' },
     bingSiteVerification: { label: 'Verificación de Bing Webmaster Tools', description: 'Solo el código del meta tag msvalidate.01' },
-    googleAnalyticsId: { label: 'ID de Google Analytics 4', description: 'Formato G-XXXXXXXXXX. Vacío = sin Analytics' },
+    googleAnalyticsId: { label: 'ID de Google Tag Manager o Analytics 4', description: 'Pega solo el ID: GTM-XXXXXXX (Tag Manager) o G-XXXXXXXXXX (Analytics 4). Vacío = sin medición' },
     allowSearchIndexing: { label: 'Permitir indexación en buscadores', description: 'Desactívalo solo temporalmente: añade noindex y bloquea robots.txt' },
     businessAddress: { label: 'Dirección del negocio', description: 'Para Google (datos estructurados de negocio local)' },
     facebookUrl: { label: 'Facebook (URL)' },

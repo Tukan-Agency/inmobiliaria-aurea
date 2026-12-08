@@ -88,7 +88,24 @@ function useScript(id, src) {
 function Analytics() {
   const { googleAnalyticsId } = useSiteSettings()
   const location = useLocation()
-  const validId = /^G-[A-Z0-9]+$/.test(googleAnalyticsId || '') ? googleAnalyticsId : ''
+  const tagId = String(googleAnalyticsId || '').trim().toUpperCase()
+  const gtmId = /^GTM-[A-Z0-9]+$/.test(tagId) ? tagId : ''
+  const validId = /^G-[A-Z0-9]+$/.test(tagId) ? tagId : ''
+  // Google Tag Manager: el contenedor decide qué etiquetas (GA4, píxeles...) se cargan
+  useEffect(() => {
+    if (!gtmId || window.__gtmLoaded) return
+    window.dataLayer = window.dataLayer || []
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
+    window.__gtmLoaded = true
+  }, [gtmId])
+  useScript('gtm', gtmId && `https://www.googletagmanager.com/gtm.js?id=${gtmId}`)
+  useEffect(() => {
+    if (!gtmId) return
+    // SPA: avisar a Tag Manager de cada cambio de página
+    const timer = setTimeout(() => window.dataLayer.push({ event: 'page_view', page_title: document.title, page_location: window.location.href, page_path: location.pathname }), 50)
+    return () => clearTimeout(timer)
+  }, [gtmId, location.pathname])
+  // Google Analytics 4 directo (gtag.js)
   useScript('ga4', validId && `https://www.googletagmanager.com/gtag/js?id=${validId}`)
   useEffect(() => {
     if (!validId) return
