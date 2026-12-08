@@ -61,18 +61,15 @@ Desde Strapi se administran:
 
 - Titulo, URL y descripcion
 - Categoria y disponibilidad
-- Precio, superficie en m2, ano, kilometraje y condicion
+- Precio y switch para mostrarlo u ocultarlo
+- Superficie en m2, ano, kilometraje y condicion
 - Recamaras, banos y estacionamientos
 - Ubicacion y direccion
-- Caracteristicas en formato JSON
+- Caracteristicas rapidas con input de chips
 - Galeria de imagenes
 - Propiedad destacada
 
-Ejemplo para el campo `amenities`:
-
-```json
-["Alberca", "Jardin privado", "Seguridad 24/7"]
-```
+En **Caracteristicas rapidas**, escribe un texto y presiona `Enter`. Cada valor aparece como un chip que puede eliminarse con la `x`; ya no es necesario escribir JSON.
 
 Las entradas deben publicarse desde Strapi para aparecer en la API. En una base de datos vacia, Strapi crea una sola vez las nueve publicaciones iniciales de casas, terrenos, vehiculos y muebles; no vuelve a sembrarlas ni sobrescribe cambios cuando ya existe contenido.
 
@@ -116,6 +113,20 @@ En el panel abre **Content Manager > Configuracion del sitio**. Este apartado un
 Guarda y pulsa **Publish** para que los cambios lleguen al sitio. Si no existe una configuracion publicada, el frontend utiliza la identidad Markenses incluida en el proyecto.
 
 Las fichas generan automaticamente su titulo, descripcion e imagen para buscadores y redes sociales usando la informacion de cada publicacion. Para posicionamiento real tambien se debe registrar el dominio en Google Search Console, enviar un sitemap y publicar contenido original de forma constante.
+
+## Popup publicitario
+
+En **Content Manager > Popup publicitario** se puede configurar y publicar un anuncio emergente:
+
+- Activar o desactivar completamente
+- Titulo, texto, imagen, texto del boton y enlace
+- Posicion centrada o en la parte inferior
+- Demora antes de aparecer
+- Frecuencia: siempre, una vez por sesion o una vez al dia
+- Permitir o impedir que el usuario lo cierre
+- Colores de fondo, texto y acento
+
+El popup tiene un tamano contenido y se adapta automaticamente a escritorio y movil. Guarda y pulsa **Publish** para mostrarlo en el sitio.
 
 ## Produccion
 

@@ -2,11 +2,13 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { defaultSiteSettings, getProperties, getSiteSettings } from './api'
+import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings } from './api'
 import './App.css'
 
 const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
 const SiteSettingsContext = createContext(defaultSiteSettings)
+const displaysPrice = (property) => property.showPrice !== false && Number(property.price) > 0
+const propertyPrice = (property) => displaysPrice(property) ? money.format(property.price) : 'Consultar precio'
 
 const useSiteSettings = () => useContext(SiteSettingsContext)
 
@@ -132,6 +134,38 @@ function WhatsAppButton() {
   return <a className="whatsapp-float" href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer" aria-label="Consultar por WhatsApp"><MessageCircle /><span>WhatsApp</span></a>
 }
 
+function PromotionPopup({ promotion }) {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    if (!promotion?.activo) return undefined
+    const key = `markenses-promotion-${promotion.id}`
+    const today = new Date().toISOString().slice(0, 10)
+    if (promotion.frecuencia === 'Sesion' && sessionStorage.getItem(key)) return undefined
+    if (promotion.frecuencia === 'Diario' && localStorage.getItem(key) === today) return undefined
+    const timer = window.setTimeout(() => {
+      setVisible(true)
+      if (promotion.frecuencia === 'Sesion') sessionStorage.setItem(key, 'shown')
+      if (promotion.frecuencia === 'Diario') localStorage.setItem(key, today)
+    }, Math.max(0, Number(promotion.demoraSegundos) || 0) * 1000)
+    return () => window.clearTimeout(timer)
+  }, [promotion])
+
+  if (!visible || !promotion?.activo) return null
+  const style = {
+    '--promotion-bg': promotion.colorFondo || '#111310',
+    '--promotion-text': promotion.colorTexto || '#ffffff',
+    '--promotion-accent': promotion.colorAcento || '#b6ef00',
+  }
+  return <div className={`promotion-layer ${promotion.posicion === 'Inferior' ? 'bottom' : 'center'}`} role="dialog" aria-modal="true" aria-label={promotion.titulo}>
+    <div className="promotion-card" style={style}>
+      {promotion.cerrable !== false && <button className="promotion-close" onClick={() => setVisible(false)} aria-label="Cerrar anuncio"><X /></button>}
+      {promotion.imagen && <img src={promotion.imagen} alt="" />}
+      <div className="promotion-content"><span>DESTACADO</span><h2>{promotion.titulo}</h2>{promotion.texto && <p>{promotion.texto}</p>}{promotion.enlaceBoton && <a href={promotion.enlaceBoton} target="_blank" rel="noreferrer">{promotion.textoBoton || 'Ver mas'} <ArrowRight /></a>}</div>
+    </div>
+  </div>
+}
+
 function PropertyCard({ property, index }) {
   return (
     <Link className="property-card" style={{ '--delay': `${index * 60}ms` }} to={`/propiedad/${property.slug}`}>
@@ -146,7 +180,7 @@ function PropertyCard({ property, index }) {
         <h3>{property.title}</h3>
         <p className="location"><MapPin size={15} /> {property.location}</p>
         <div className="card-footer">
-          <strong>{money.format(property.price)}</strong>
+          <strong>{propertyPrice(property)}</strong>
           {property.bedrooms > 0 && <span><BedDouble size={16} /> {property.bedrooms}</span>}
           {property.bathrooms > 0 && <span><Bath size={16} /> {property.bathrooms}</span>}
         </div>
@@ -164,7 +198,7 @@ function Home({ properties }) {
   const filtered = properties.filter((property) => {
     const matchesCategory = category === 'Todos' || property.category === category
     const matchesSearch = `${property.title} ${property.location}`.toLowerCase().includes(search.toLowerCase())
-    const matchesPrice = !maxPrice || property.price <= Number(maxPrice)
+    const matchesPrice = !maxPrice || !displaysPrice(property) || property.price <= Number(maxPrice)
     return matchesCategory && matchesSearch && matchesPrice
   })
 
@@ -229,7 +263,7 @@ function PropertyDetail({ properties }) {
       setPdfLoading(false)
     }
   }
-  const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
+  const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}${displaysPrice(property) ? `, con precio de ${money.format(property.price)}` : ''}. Quisiera recibir mas informacion. ${window.location.href}`)
   const specifications = property.specifications?.length ? property.specifications : [
     property.area > 0 && { label: 'Superficie', value: `${property.area.toLocaleString('es-GT')} m2`, icon: 'solar:ruler-cross-pen-outline' },
     property.year > 0 && { label: 'Modelo', value: String(property.year), icon: 'solar:calendar-outline' },
@@ -259,7 +293,7 @@ function PropertyDetail({ properties }) {
           <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
         </article>
-        <aside className="inquiry-card"><span className="inquiry-category">{property.category} · {property.status}</span><h3>{property.title}</h3><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
+        <aside className="inquiry-card"><span className="inquiry-category">{property.category} · {property.status}</span><h3>{property.title}</h3><p>{displaysPrice(property) ? 'Precio de venta' : 'Informacion de precio'}</p><h2>{propertyPrice(property)}</h2>{displaysPrice(property) && <span>GTQ</span>}<hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
       </div>
       <button className="pdf-download" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown /><span><strong>{pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</strong><small>Informacion, precio, caracteristicas y galeria completa</small></span><ArrowRight /></button>
     </div>
@@ -290,7 +324,9 @@ function ScrollManager() {
 export default function App() {
   const [properties, setProperties] = useState(null)
   const [settings, setSettings] = useState(defaultSiteSettings)
+  const [promotion, setPromotion] = useState(null)
   useEffect(() => { getProperties().then(setProperties) }, [])
   useEffect(() => { getSiteSettings().then(setSettings) }, [])
-  return <SiteSettingsContext.Provider value={settings}>{properties === null ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>}</SiteSettingsContext.Provider>
+  useEffect(() => { getPromotion().then(setPromotion) }, [])
+  return <SiteSettingsContext.Provider value={settings}>{properties === null ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /><PromotionPopup promotion={promotion} /></>}</SiteSettingsContext.Provider>
 }

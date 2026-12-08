@@ -77,7 +77,9 @@ function getSpecifications(property) {
 
 export async function downloadPropertyPdf(property, settings) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  const whatsappMessage = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion.`)
+  const showPrice = property.showPrice !== false && Number(property.price) > 0
+  const priceLabel = showPrice ? money.format(property.price) : 'Consultar precio'
+  const whatsappMessage = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}${showPrice ? `, con precio de ${priceLabel}` : ''}. Quisiera recibir mas informacion.`)
   const whatsappUrl = `https://wa.me/${settings.whatsappNumber}?text=${whatsappMessage}`
   const logoUrl = settings.logo || '/markenses-icon.png'
   const [logo, ...loadedImages] = await Promise.all([
@@ -123,11 +125,11 @@ export async function downloadPropertyPdf(property, settings) {
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(24)
-  doc.text(money.format(property.price), 18, priceY + 12)
+  doc.text(priceLabel, 18, priceY + 12)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7)
   doc.setTextColor(166, 174, 167)
-  doc.text('GTQ', 18, priceY + 18)
+  if (showPrice) doc.text('GTQ', 18, priceY + 18)
   addWhatsappButton(doc, whatsappUrl, Math.min(priceY + 28, 270), true)
 
   // Complete information
@@ -149,7 +151,7 @@ export async function downloadPropertyPdf(property, settings) {
   doc.setTextColor(...ink)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(17)
-  doc.text(money.format(property.price), 18, 91)
+  doc.text(priceLabel, 18, 91)
 
   const specifications = getSpecifications(property)
   let specY = 104
@@ -219,7 +221,7 @@ export async function downloadPropertyPdf(property, settings) {
     addContainedImage(doc, image, 18, 60, 174, 198)
     doc.setTextColor(...muted)
     doc.setFontSize(8)
-    doc.text(`${property.location}  |  ${money.format(property.price)}`, 18, 270)
+    doc.text(`${property.location}  |  ${priceLabel}`, 18, 270)
     doc.setTextColor(...ink)
     doc.textWithLink('Consultar esta publicacion', 192, 270, { url: whatsappUrl, align: 'right' })
   })

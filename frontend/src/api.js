@@ -66,3 +66,20 @@ export async function getSiteSettings() {
     return defaultSiteSettings
   }
 }
+
+export async function getPromotion() {
+  try {
+    const response = await fetch(`${API_URL}/api/promotion?populate=imagen`)
+    if (!response.ok) return null
+    const payload = await response.json()
+    if (!payload.data) return null
+    const data = payload.data.attributes || payload.data
+    return {
+      ...data,
+      id: payload.data.documentId || payload.data.id,
+      imagen: imageUrl(data.imagen?.data || data.imagen),
+    }
+  } catch {
+    return null
+  }
+}

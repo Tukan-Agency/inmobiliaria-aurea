@@ -40,6 +40,10 @@
       "type": "decimal",
       "min": 0
     },
+    "showPrice": {
+      "type": "boolean",
+      "default": true
+    },
     "area": {
       "type": "decimal",
       "required": true,
@@ -81,7 +85,8 @@
       "default": false
     },
     "amenities": {
-      "type": "json"
+      "type": "customField",
+      "customField": "global::chips"
     },
     "specifications": {
       "type": "component",

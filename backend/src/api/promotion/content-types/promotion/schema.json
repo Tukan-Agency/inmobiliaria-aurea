@@ -1,0 +1,72 @@
+{
+  "kind": "singleType",
+  "collectionName": "promotions",
+  "info": {
+    "singularName": "promotion",
+    "pluralName": "promotions",
+    "displayName": "Popup publicitario",
+    "description": "Anuncio emergente configurable del sitio"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "activo": {
+      "type": "boolean",
+      "default": false
+    },
+    "titulo": {
+      "type": "string",
+      "required": true
+    },
+    "texto": {
+      "type": "text"
+    },
+    "imagen": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "textoBoton": {
+      "type": "string",
+      "default": "Ver mas"
+    },
+    "enlaceBoton": {
+      "type": "string"
+    },
+    "posicion": {
+      "type": "enumeration",
+      "enum": ["Centro", "Inferior"],
+      "default": "Centro"
+    },
+    "demoraSegundos": {
+      "type": "integer",
+      "default": 3,
+      "min": 0,
+      "max": 60
+    },
+    "frecuencia": {
+      "type": "enumeration",
+      "enum": ["Siempre", "Sesion", "Diario"],
+      "default": "Sesion"
+    },
+    "cerrable": {
+      "type": "boolean",
+      "default": true
+    },
+    "colorFondo": {
+      "type": "string",
+      "default": "#111310"
+    },
+    "colorTexto": {
+      "type": "string",
+      "default": "#ffffff"
+    },
+    "colorAcento": {
+      "type": "string",
+      "default": "#b6ef00"
+    }
+  }
+}
