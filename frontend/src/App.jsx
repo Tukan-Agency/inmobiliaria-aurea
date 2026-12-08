@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, Gauge, Heart, LandPlot, MapPin, Menu, Search, SlidersHorizontal, SquareParking, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Gauge, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, SquareParking, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { getProperties } from './api'
 import './App.css'
 
@@ -29,6 +29,49 @@ function Header({ dark = false }) {
       </nav>
     </header>
   )
+}
+
+function Lightbox({ images, active, onChange, onClose, title }) {
+  const [zoom, setZoom] = useState(1)
+  const previous = () => { setZoom(1); onChange((active - 1 + images.length) % images.length) }
+  const next = () => { setZoom(1); onChange((active + 1) % images.length) }
+
+  useEffect(() => {
+    const handleKey = (event) => {
+      if (event.key === 'Escape') onClose()
+      if (event.key === 'ArrowLeft') previous()
+      if (event.key === 'ArrowRight') next()
+      if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(value + 0.25, 3))
+      if (event.key === '-') setZoom((value) => Math.max(value - 0.25, 1))
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', handleKey)
+    }
+  })
+
+  return <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Galeria de ${title}`} onClick={onClose}>
+    <div className="lightbox-top"><span>{active + 1} / {images.length}</span><button onClick={onClose} aria-label="Cerrar galeria"><X /></button></div>
+    {images.length > 1 && <button className="lightbox-arrow previous" onClick={(event) => { event.stopPropagation(); previous() }} aria-label="Imagen anterior"><ChevronLeft /></button>}
+    <div className="lightbox-stage" onClick={(event) => event.stopPropagation()}>
+      <img src={images[active]} alt={`${title} ampliada`} style={{ transform: `scale(${zoom})` }} />
+    </div>
+    {images.length > 1 && <button className="lightbox-arrow next" onClick={(event) => { event.stopPropagation(); next() }} aria-label="Imagen siguiente"><ChevronRight /></button>}
+    <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
+      <button onClick={() => setZoom((value) => Math.max(value - 0.25, 1))} disabled={zoom === 1} aria-label="Alejar"><ZoomOut /></button>
+      <span>{Math.round(zoom * 100)}%</span>
+      <button onClick={() => setZoom((value) => Math.min(value + 0.25, 3))} disabled={zoom === 3} aria-label="Acercar"><ZoomIn /></button>
+      <button onClick={() => setZoom(1)} aria-label="Restablecer zoom"><RotateCcw /></button>
+    </div>
+  </div>
+}
+
+function WhatsAppButton() {
+  const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797'
+  const message = encodeURIComponent('Hola, quisiera recibir informacion sobre sus publicaciones en Markenses.')
+  return <a className="whatsapp-float" href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer" aria-label="Consultar por WhatsApp"><MessageCircle /><span>WhatsApp</span></a>
 }
 
 function PropertyCard({ property, index }) {
@@ -110,6 +153,7 @@ function PropertyDetail({ properties }) {
   const { slug } = useParams()
   const property = properties.find((item) => item.slug === slug)
   const [activeImage, setActiveImage] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   if (!property) return <div className="not-found"><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
   const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797'
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
@@ -118,7 +162,7 @@ function PropertyDetail({ properties }) {
     <div className="detail-wrap">
       <Link className="back" to="/#catalogo"><ArrowLeft size={17} /> Volver al catalogo</Link>
       <div className="gallery">
-        <div className="gallery-main"><img src={property.images[activeImage] || property.images[0]} alt={property.title} /><span>{activeImage + 1} / {property.images.length}</span></div>
+        <button className="gallery-main" onClick={() => setLightboxOpen(true)} aria-label="Ampliar imagen"><img src={property.images[activeImage] || property.images[0]} alt={property.title} /><span>{activeImage + 1} / {property.images.length}</span><i><Maximize2 /> Ampliar</i></button>
         <div className="thumbnails">{property.images.map((image, index) => <button className={index === activeImage ? 'active' : ''} onClick={() => setActiveImage(index)} key={image}><img src={image} alt={`${property.title} ${index + 1}`} /></button>)}</div>
       </div>
       <div className="detail-grid">
@@ -141,6 +185,7 @@ function PropertyDetail({ properties }) {
         <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
       </div>
     </div>
+    {lightboxOpen && <Lightbox images={property.images} active={activeImage} onChange={setActiveImage} onClose={() => setLightboxOpen(false)} title={property.title} />}
     <Footer />
   </div>
 }
@@ -167,5 +212,5 @@ export default function App() {
   const [properties, setProperties] = useState([])
   useEffect(() => { getProperties().then(setProperties) }, [])
   if (!properties.length) return <div className="loader"><Logo /><span /></div>
-  return <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes></>
+  return <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>
 }
