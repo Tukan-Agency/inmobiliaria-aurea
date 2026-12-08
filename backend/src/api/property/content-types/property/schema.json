@@ -27,14 +27,26 @@
     },
     "category": {
       "type": "enumeration",
-      "enum": ["Casa", "Terreno", "Apartamento", "Comercial", "Vehiculo", "Muebles", "Otros"],
-      "required": true
+      "required": true,
+      "enum": [
+        "Casa",
+        "Terreno",
+        "Apartamento",
+        "Comercial",
+        "Vehiculo",
+        "Muebles",
+        "Otros"
+      ]
     },
     "availability": {
       "type": "enumeration",
-      "enum": ["Disponible", "Reservada", "Vendida"],
+      "required": true,
       "default": "Disponible",
-      "required": true
+      "enum": [
+        "Disponible",
+        "Reservada",
+        "Vendida"
+      ]
     },
     "price": {
       "type": "decimal",
@@ -46,7 +58,7 @@
     },
     "area": {
       "type": "decimal",
-      "required": true,
+      "required": false,
       "min": 0
     },
     "bedrooms": {
@@ -71,7 +83,11 @@
     },
     "condition": {
       "type": "enumeration",
-      "enum": ["Nuevo", "Seminuevo", "Usado"]
+      "enum": [
+        "Nuevo",
+        "Seminuevo",
+        "Usado"
+      ]
     },
     "location": {
       "type": "string",
@@ -90,14 +106,16 @@
     },
     "specifications": {
       "type": "component",
-      "repeatable": true,
-      "component": "shared.specification"
+      "component": "shared.specification",
+      "repeatable": true
     },
     "images": {
       "type": "media",
       "multiple": true,
       "required": false,
-      "allowedTypes": ["images"]
+      "allowedTypes": [
+        "images"
+      ]
     },
     "externalImages": {
       "type": "json"

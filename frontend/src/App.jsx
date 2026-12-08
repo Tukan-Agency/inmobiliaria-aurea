@@ -1,8 +1,14 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, X, ZoomIn, ZoomOut } from 'lucide-react'
+import Lightbox from 'yet-another-react-lightbox'
+import Fullscreen from 'yet-another-react-lightbox/plugins/fullscreen'
+import Thumbnails from 'yet-another-react-lightbox/plugins/thumbnails'
+import Zoom from 'yet-another-react-lightbox/plugins/zoom'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, FileDown, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Search, SlidersHorizontal, X } from 'lucide-react'
 import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings } from './api'
+import 'yet-another-react-lightbox/styles.css'
+import 'yet-another-react-lightbox/plugins/thumbnails.css'
 import './App.css'
 
 const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
@@ -89,43 +95,6 @@ function Header({ dark = false }) {
       </nav>
     </header>
   )
-}
-
-function Lightbox({ images, active, onChange, onClose, title }) {
-  const [zoom, setZoom] = useState(1)
-  const previous = () => { setZoom(1); onChange((active - 1 + images.length) % images.length) }
-  const next = () => { setZoom(1); onChange((active + 1) % images.length) }
-
-  useEffect(() => {
-    const handleKey = (event) => {
-      if (event.key === 'Escape') onClose()
-      if (event.key === 'ArrowLeft') previous()
-      if (event.key === 'ArrowRight') next()
-      if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(value + 0.25, 3))
-      if (event.key === '-') setZoom((value) => Math.max(value - 0.25, 1))
-    }
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      document.body.style.overflow = ''
-      window.removeEventListener('keydown', handleKey)
-    }
-  })
-
-  return <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Galeria de ${title}`} onClick={onClose}>
-    <div className="lightbox-top"><span>{active + 1} / {images.length}</span><button onClick={onClose} aria-label="Cerrar galeria"><X /></button></div>
-    {images.length > 1 && <button className="lightbox-arrow previous" onClick={(event) => { event.stopPropagation(); previous() }} aria-label="Imagen anterior"><ChevronLeft /></button>}
-    <div className="lightbox-stage" onClick={(event) => event.stopPropagation()}>
-      <img src={images[active]} alt={`${title} ampliada`} style={{ transform: `scale(${zoom})` }} />
-    </div>
-    {images.length > 1 && <button className="lightbox-arrow next" onClick={(event) => { event.stopPropagation(); next() }} aria-label="Imagen siguiente"><ChevronRight /></button>}
-    <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
-      <button onClick={() => setZoom((value) => Math.max(value - 0.25, 1))} disabled={zoom === 1} aria-label="Alejar"><ZoomOut /></button>
-      <span>{Math.round(zoom * 100)}%</span>
-      <button onClick={() => setZoom((value) => Math.min(value + 0.25, 3))} disabled={zoom === 3} aria-label="Acercar"><ZoomIn /></button>
-      <button onClick={() => setZoom(1)} aria-label="Restablecer zoom"><RotateCcw /></button>
-    </div>
-  </div>
 }
 
 function WhatsAppButton() {
@@ -297,7 +266,21 @@ function PropertyDetail({ properties }) {
       </div>
       <button className="pdf-download" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown /><span><strong>{pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</strong><small>Informacion, precio, caracteristicas y galeria completa</small></span><ArrowRight /></button>
     </div>
-    {lightboxOpen && <Lightbox images={property.images} active={activeImage} onChange={setActiveImage} onClose={() => setLightboxOpen(false)} title={property.title} />}
+    <Lightbox
+      open={lightboxOpen}
+      close={() => setLightboxOpen(false)}
+      index={activeImage}
+      slides={property.images.map((src, index) => ({ src, alt: `${property.title} - imagen ${index + 1}` }))}
+      plugins={[Fullscreen, Thumbnails, Zoom]}
+      on={{ view: ({ index }) => setActiveImage(index) }}
+      zoom={{ maxZoomPixelRatio: 4, zoomInMultiplier: 2, scrollToZoom: true, pinchZoomV4: true }}
+      thumbnails={{ position: 'bottom', width: 88, height: 62, border: 2, borderRadius: 0, padding: 2, gap: 10, imageFit: 'cover' }}
+      carousel={{ finite: false, preload: 2, padding: '4%', spacing: '20%', imageFit: 'contain' }}
+      controller={{ closeOnBackdropClick: true, closeOnPullDown: true }}
+      labels={{ Next: 'Siguiente', Previous: 'Anterior', Close: 'Cerrar', 'Zoom in': 'Acercar', 'Zoom out': 'Alejar', 'Enter Fullscreen': 'Pantalla completa', 'Exit Fullscreen': 'Salir de pantalla completa' }}
+      render={{ controls: () => <div className="lightbox-guide"><strong>{activeImage + 1} / {property.images.length}</strong><span>Arrastra para mover · pellizca o usa la rueda para ampliar</span></div> }}
+      className="markenses-lightbox"
+    />
     <Footer />
   </div>
 }
