@@ -481,6 +481,14 @@ function PropertyDetail({ properties }) {
   const { whatsappNumber } = settings
   const property = properties.find((item) => item.slug === slug)
   const [pdfLoading, setPdfLoading] = useState(false)
+  const [ctaElement, setCtaElement] = useState(null)
+  const [showContactBar, setShowContactBar] = useState(false)
+  useEffect(() => {
+    if (!ctaElement || !('IntersectionObserver' in window)) return undefined
+    const observer = new IntersectionObserver(([entry]) => setShowContactBar(!entry.isIntersecting), { rootMargin: '0px 0px -40px 0px' })
+    observer.observe(ctaElement)
+    return () => observer.disconnect()
+  }, [ctaElement])
   const jsonLd = useMemo(() => property && propertyJsonLd(property, settings), [property, settings])
   if (!property) return <div className="not-found"><Seo title="Publicacion no encontrada" /><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
   const handlePdfDownload = async () => {
@@ -497,6 +505,9 @@ function PropertyDetail({ properties }) {
   }
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}${displaysPrice(property) ? `, con precio de ${money.format(property.price)}` : ''}. Quisiera recibir mas informacion. ${window.location.href}`)
   const specifications = getSpecifications(property)
+  const keySpecs = specifications.slice(0, 3)
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`
+  const hasPrice = displaysPrice(property)
   return <div className="detail-page">
     <Seo title={property.seoTitle || property.title} description={property.seoDescription || property.description} image={property.images[0]} type="product" jsonLd={jsonLd} />
     <Header />
@@ -505,21 +516,57 @@ function PropertyDetail({ properties }) {
         <Link className="back" to="/#catalogo"><ArrowLeft size={17} /> Volver al catalogo</Link>
         <div className="detail-actions"><ShareButton property={property} /><FavoriteButton slug={property.slug} title={property.title} className="detail-action" withLabel /></div>
       </div>
-      <PropertyGallery property={property} />
-      <div className="detail-grid">
-        <article>
-          <p className="eyebrow dark-text">{property.category} · {property.status}</p>
-          <h1>{property.title}</h1>
-          <p className="detail-location"><MapPin size={18} /> {property.address || property.location}</p>
-          <div className="specs">
-            {specifications.map((specification, index) => <div key={specification.id || `${specification.value}-${index}`}><Icon icon={specification.icon} aria-hidden="true" /><strong>{specification.value}</strong></div>)}
+      <div className="pd-layout">
+        <div className="pd-media"><PropertyGallery property={property} /></div>
+        <aside className="pd-summary" aria-label="Resumen y contacto">
+          <div className="pd-card">
+            <span className="pd-chip">{property.category} · {property.status}</span>
+            <h1 className="pd-title">{property.title}</h1>
+            <p className="pd-location"><MapPin size={16} aria-hidden="true" /><span>{property.address || property.location}</span></p>
+            <div className="pd-price">
+              <span className="pd-label">{hasPrice ? 'Precio de venta' : 'Informacion de precio'}</span>
+              <strong>{propertyPrice(property)}</strong>
+              {hasPrice && <small>Quetzales (GTQ)</small>}
+            </div>
+            {keySpecs.length > 0 && <ul className="pd-keyspecs">
+              {keySpecs.map((specification, index) => <li key={specification.id || `${specification.value}-${index}`}><Icon icon={specification.icon} aria-hidden="true" /><span>{specification.value}</span></li>)}
+            </ul>}
+            <a ref={setCtaElement} className="pd-cta" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={19} aria-hidden="true" /> Adquirir o consultar</a>
+            <p className="pd-trust">Respuesta habitual en menos de 15 minutos</p>
+            <button type="button" className="pd-secondary" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown size={18} aria-hidden="true" /> {pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</button>
           </div>
-          <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
-          <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
-        </article>
-        <aside className="inquiry-card"><span className="inquiry-category">{property.category} · {property.status}</span><h3>{property.title}</h3><p>{displaysPrice(property) ? 'Precio de venta' : 'Informacion de precio'}</p><h2>{propertyPrice(property)}</h2>{displaysPrice(property) && <span>GTQ</span>}<hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
+        </aside>
+        <div className="pd-content">
+          {specifications.length > 0 && <section className="pd-section">
+            <h2>Caracteristicas principales</h2>
+            <ul className="pd-specs">
+              {specifications.map((specification, index) => <li key={specification.id || `${specification.value}-${index}`}><Icon icon={specification.icon} aria-hidden="true" /><span>{specification.value}</span></li>)}
+            </ul>
+          </section>}
+          {property.description && <section className="pd-section">
+            <h2>Sobre esta publicacion</h2>
+            <p className="pd-description">{property.description}</p>
+          </section>}
+          {property.amenities.length > 0 && <section className="pd-section">
+            <h2>Amenidades y servicios</h2>
+            <ul className="pd-amenities">{property.amenities.map((amenity) => <li key={amenity}>{amenity}</li>)}</ul>
+          </section>}
+          <section className="pd-closing">
+            <div>
+              <h2>¿Te interesa esta publicacion?</h2>
+              <p>Habla con un asesor, agenda una visita y recibe todos los detalles.</p>
+            </div>
+            <div className="pd-closing-actions">
+              <a className="pd-cta" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={19} aria-hidden="true" /> Consultar por WhatsApp</a>
+              <button type="button" className="pd-secondary" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown size={18} aria-hidden="true" /> Ficha PDF</button>
+            </div>
+          </section>
+        </div>
       </div>
-      <button className="pdf-download" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown /><span><strong>{pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</strong><small>Informacion, precio, caracteristicas y galeria completa</small></span><ArrowRight /></button>
+    </div>
+    <div className={`pd-bar${showContactBar ? ' visible' : ''}`} aria-hidden={!showContactBar}>
+      <div className="pd-bar-price"><span>{hasPrice ? 'Precio de venta' : property.category}</span><strong>{propertyPrice(property)}</strong></div>
+      <a className="pd-cta" href={whatsappUrl} target="_blank" rel="noreferrer" tabIndex={showContactBar ? 0 : -1}><MessageCircle size={18} aria-hidden="true" /> Consultar</a>
     </div>
     <Footer />
   </div>
