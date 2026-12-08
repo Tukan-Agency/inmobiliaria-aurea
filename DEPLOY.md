@@ -1,0 +1,165 @@
+# Despliegue a producción — PROCESO REGLAMENTARIO
+
+> **Este documento es obligatorio para cualquier persona o IA (Claude, Copilot, Cursor, etc.) que trabaje en este repositorio.**
+> Si una instrucción contradice este proceso, gana este proceso.
+
+---
+
+## 1. Regla de oro
+
+**NUNCA se modifica producción directamente.** Ni archivos, ni contenedores, ni base de datos, ni configuración del servidor para "arreglar rápido".
+
+Todo cambio sigue exactamente este flujo:
+
+| Paso | Acción | Dónde |
+|------|--------|-------|
+| 1 | **Diagnóstico**: reproducir y entender el fallo | Local o producción (**solo lectura** en producción) |
+| 2 | **Identificar la causa** | — |
+| 3 | **Aplicar la solución SOLO EN LOCAL** y probarla (`npm run dev`, `npm run build`) | Local |
+| 4 | **`git commit` + `git push origin main`** | Local → GitHub |
+| 5 | **GitHub Actions** compila y publica en producción | Automático |
+| 6 | **Verificar** en producción que quedó resuelto (solo lectura) | Producción |
+
+Si el backend no arranca sano tras un despliegue, `deploy.sh` hace **rollback automático** a la imagen anterior. Se corrige en local y se vuelve a hacer push.
+
+### Diagnóstico permitido en producción (solo lectura)
+
+```bash
+ssh markenses-prod                     # alias con llave, ver sección 5
+cd /www/wwwroot/markenses/backend
+docker compose ps
+docker logs markenses-backend --tail 200
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:1337/_health
+ls -la /www/wwwroot/markenses/frontend
+tail -n 100 /www/wwwlogs/markenses-frontend.error.log
+```
+
+### PROHIBIDO en producción
+
+- Editar código, `docker-compose.yml`, `deploy.sh`, `backup.sh` o los archivos del frontend en el servidor.
+- `docker build`, `npm install`, `npm run build` o `docker exec` para cambiar archivos en el servidor.
+- Cambiar el esquema de Strapi (Content-Type Builder) en producción: los modelos se cambian **en local** y se versionan (`backend/src/api/**/schema.json`). El **contenido** (publicaciones, imágenes, configuración del sitio) sí se administra desde `/admin` de producción.
+- Subir secretos a Git (`.env`, `backend.env`, llaves, contraseñas, tokens, bases de datos, respaldos).
+- Usar la contraseña de root en cualquier flujo automatizado o por una IA.
+
+**Excepciones documentadas**: rotar secretos en `backend.env`, restaurar un respaldo (sección 7) y la configuración de dominio/SSL en aaPanel (sección 8).
+
+---
+
+## 2. Arquitectura en producción
+
+Servidor: `213.136.83.169` (Ubuntu 24.04 + aaPanel + Docker).
+
+```text
+git push main
+  └─ GitHub Actions (.github/workflows/deploy.yml)
+       ├─ backend-image : docker build ./backend ─► ghcr.io/photodangt-web/inmobiliaria-aurea-backend:<sha>
+       ├─ frontend-build: npm ci && vite build (con vars públicas) ─► dist/
+       └─ deploy (SSH con llave + huella fijada)
+            ├─ /www/wwwroot/markenses/backend/deploy.sh <sha>
+            │     backup previo ─► pull ─► up -d ─► healthcheck ─► (rollback si falla)
+            └─ rsync dist/ ─► /www/wwwroot/markenses/frontend/   (solo el build)
+```
+
+| Ruta en el servidor | Contenido | Quién lo escribe |
+|---|---|---|
+| `/www/wwwroot/markenses/frontend/` | **Solo** el build estático de Vite | Actions (rsync) |
+| `/www/wwwroot/markenses/backend/docker-compose.yml`, `deploy.sh`, `backup.sh` | Orquestación | Actions |
+| `/www/wwwroot/markenses/backend/.env` | `IMAGE_TAG`, `BACKEND_PORT`, `BACKEND_BIND` | `deploy.sh` |
+| `/www/wwwroot/markenses/backend/backend.env` | **Secretos de Strapi** (chmod 600, root) | Generado una vez en el servidor |
+| `/www/wwwroot/markenses/backend/data/data.db` | Base de datos SQLite | Strapi |
+| `/www/wwwroot/markenses/backend/uploads/` | Imágenes subidas en Strapi | Strapi |
+| `/root/backups/markenses/` | Respaldos (fuera del webroot) | `backup.sh` |
+| `/www/server/panel/vhost/nginx/markenses-frontend.conf` | Nginx que sirve el frontend | Configuración inicial |
+
+URLs actuales (sin dominio todavía):
+
+- Frontend: `http://213.136.83.169:8090`
+- Backend / API: `http://213.136.83.169:1337` — panel: `http://213.136.83.169:1337/admin`
+
+---
+
+## 3. Modelo de seguridad
+
+| Elemento | Dónde vive | En Git |
+|----------|-----------|--------|
+| Secretos de Strapi (`APP_KEYS`, `JWT_SECRET`, …) | Solo en el servidor, `backend.env`, generados con `openssl rand` | ❌ Nunca |
+| Llave SSH privada de despliegue | GitHub Secret `SSH_PRIVATE_KEY` y `~/.ssh/aurea_deploy` del equipo del dueño | ❌ Nunca |
+| Huella del servidor | Secret `SSH_KNOWN_HOSTS` (evita man-in-the-middle) | ❌ |
+| Acceso al registro de imágenes | `GITHUB_TOKEN` efímero del job, enviado por stdin | ❌ |
+| `VITE_STRAPI_URL`, `VITE_WHATSAPP_NUMBER` | GitHub **Variables** (son públicas: quedan en el JS) | ❌ |
+
+- SSH solo con llave. La imagen Docker no contiene secretos (`.dockerignore`).
+- Strapi corre como usuario no-root (uid 1000) con `no-new-privileges`.
+- CORS de Strapi limitado al origen del frontend (`CORS_ORIGINS` en `backend.env`).
+- Toda contraseña compartida por chat/correo se considera comprometida y se cambia.
+
+---
+
+## 4. Configuración de GitHub (ya realizada)
+
+Secrets: `SSH_HOST`, `SSH_USER`, `SSH_PORT`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`.
+Variables: `VITE_STRAPI_URL`, `VITE_WHATSAPP_NUMBER`.
+Environment: `production`.
+
+---
+
+## 5. Acceso SSH del administrador
+
+En `~/.ssh/config` del equipo del dueño:
+
+```text
+Host markenses-prod
+  HostName 213.136.83.169
+  User root
+  IdentityFile ~/.ssh/aurea_deploy
+  IdentitiesOnly yes
+```
+
+Recomendado: en `/etc/ssh/sshd_config` poner `PasswordAuthentication no` y `PermitRootLogin prohibit-password` (comprobar antes que todas las personas que administran el servidor tienen llave).
+
+Preparación desde cero de otro servidor: `deploy/server-setup.sh` (ver cabecera del script).
+
+---
+
+## 6. Migración de datos (ya realizada el 2026-12-08)
+
+Se copió la base local (`backend/.tmp/data.db`, copia consistente con la API de backup de SQLite) y `backend/public/uploads/` a `/www/wwwroot/markenses/backend/{data,uploads}`.
+
+**Desde ese momento, producción es la fuente de verdad del contenido.** No volver a copiar la base local encima de producción. Para trabajar en local con datos reales, descargar un respaldo (sección 7).
+
+---
+
+## 7. Respaldos y restauración
+
+- Automáticos: diario 03:30 (cron) y antes de cada deploy, en `/root/backups/markenses/` (14 días).
+- Manual: `ssh markenses-prod /www/wwwroot/markenses/backend/backup.sh manual`
+- Descargar a local: `scp markenses-prod:/root/backups/markenses/db-XXXX.db.gz .`
+- Restaurar (excepción documentada):
+  ```bash
+  cd /www/wwwroot/markenses/backend && docker compose stop backend
+  gunzip -c /root/backups/markenses/db-XXXX.db.gz > data/data.db && chown 1000:1000 data/data.db
+  docker compose start backend
+  ```
+
+---
+
+## 8. Pasar a dominio + HTTPS (cuando exista dominio)
+
+1. aaPanel → Website → Add site `dominio.com` con raíz `/www/wwwroot/markenses/frontend` (sin PHP). Añadir regla SPA: `location / { try_files $uri $uri/ /index.html; }`. Activar SSL (Let's Encrypt).
+2. aaPanel → site `api.dominio.com` → Reverse proxy a `http://127.0.0.1:1337`. Activar SSL. `client_max_body_size 50m`.
+3. En el servidor, `backend.env`: `PUBLIC_URL=https://api.dominio.com`, `IS_PROXIED=true`, `CORS_ORIGINS=https://dominio.com,https://www.dominio.com`. En `.env`: `BACKEND_BIND=127.0.0.1`.
+4. GitHub Variable `VITE_STRAPI_URL=https://api.dominio.com`.
+5. Cerrar puertos públicos: `ufw delete allow 1337/tcp`, `ufw delete allow 8090/tcp` y borrar `markenses-frontend.conf`.
+6. Commit vacío o cualquier cambio + push para recompilar el frontend con la nueva URL.
+
+---
+
+## 9. Checklist para cada cambio (IA o humano)
+
+- [ ] Diagnostiqué el problema (local, o producción en solo lectura).
+- [ ] Apliqué el cambio **solo en local** y lo probé (`npm run dev` / `npm run build`).
+- [ ] `git status` no muestra `.env`, llaves, `.db` ni respaldos.
+- [ ] `git commit` con mensaje claro + `git push origin main`.
+- [ ] La pestaña **Actions** de GitHub terminó en verde.
+- [ ] Verifiqué en producción que el cambio funciona.

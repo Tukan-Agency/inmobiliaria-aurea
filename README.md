@@ -130,8 +130,6 @@ El popup tiene un tamano contenido y se adapta automaticamente a escritorio y mo
 
 ## Produccion
 
-```bash
-npm run build
-```
+Produccion se publica **solo** con Docker + GitHub Actions: cada `git push` a `main` construye las imagenes y las despliega al servidor. **Nunca** se edita produccion directamente.
 
-Configura `VITE_STRAPI_URL` con la URL publica del backend antes de compilar el frontend. Para produccion se recomienda cambiar SQLite por PostgreSQL y usar almacenamiento persistente o un proveedor externo para las imagenes.
+Lee el proceso reglamentario completo (seguridad, configuracion del servidor, migracion de datos y respaldos) en **[DEPLOY.md](DEPLOY.md)**.

@@ -14,3 +14,16 @@ backend/public/uploads/*
 backend/database/*.db
 *.log
 .DS_Store
+
+# Seguridad: nunca versionar llaves, bases de datos ni respaldos
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*deploy_key*
+backend.env
+*.db
+*.sqlite
+*.sqlite3
+backups/
+migration/

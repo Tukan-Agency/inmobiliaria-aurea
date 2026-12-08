@@ -1,0 +1,27 @@
+# Producción (solo backend Strapi). GitHub Actions copia este archivo a
+# /www/wwwroot/markenses/backend/. NO editar en el servidor.
+# Los secretos viven solo en el servidor: backend.env (chmod 600).
+# El frontend NO corre en Docker: es un build estático en /www/wwwroot/markenses/frontend.
+name: markenses
+
+services:
+  backend:
+    image: ${REGISTRY_IMAGE}-backend:${IMAGE_TAG}
+    container_name: markenses-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend.env
+    environment:
+      NODE_ENV: production
+      DATABASE_CLIENT: sqlite
+      DATABASE_FILENAME: data/data.db
+    volumes:
+      - ./data:/app/data              # base de datos SQLite (persistente)
+      - ./uploads:/app/public/uploads # imágenes subidas desde Strapi (persistente)
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-1337}:1337"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
