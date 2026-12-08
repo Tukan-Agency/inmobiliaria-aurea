@@ -48,12 +48,12 @@ tail -n 100 /www/wwwlogs/markenses-frontend.error.log
 
 ## 2. Arquitectura en producción
 
-Servidor: `213.136.83.169` (Ubuntu 24.04 + aaPanel + Docker).
+Repositorio: `Tukan-Agency/inmobiliaria-aurea`. Servidor: `213.136.83.169` (Ubuntu 24.04 + aaPanel + Docker).
 
 ```text
 git push main
   └─ GitHub Actions (.github/workflows/deploy.yml)
-       ├─ backend-image : docker build ./backend ─► ghcr.io/photodangt-web/inmobiliaria-aurea-backend:<sha>
+       ├─ backend-image : docker build ./backend ─► ghcr.io/tukan-agency/inmobiliaria-aurea-backend:<sha>
        ├─ frontend-build: npm ci && vite build (con vars públicas) ─► dist/
        └─ deploy (SSH con llave + huella fijada)
             ├─ /www/wwwroot/markenses/backend/deploy.sh <sha>

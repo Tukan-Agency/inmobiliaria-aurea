@@ -20,7 +20,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  IMAGE: ghcr.io/tukan-agency/inmobiliaria-aurea   # en minúsculas (requisito de Docker)
   BACKEND_DIR: /www/wwwroot/markenses/backend
   FRONTEND_DIR: /www/wwwroot/markenses/frontend
 
