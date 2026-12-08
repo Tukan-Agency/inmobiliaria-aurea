@@ -161,6 +161,11 @@ Recomendado en aaPanel → sitio `api.markenses.com.gt` → Reverse proxy → co
 `proxy_set_header X-Forwarded-Proto $scheme;` y cambiar `proxy_set_header Host localhost;` por `proxy_set_header Host $host;`
 (así Strapi marca las cookies del panel como `Secure`).
 
+**IPv6 / errores 502 intermitentes:** el proxy de aaPanel apunta a `http://localhost:1337` y `localhost` resuelve
+primero a `::1`. Por eso `deploy/docker-compose.yml` publica el backend en `127.0.0.1:1337` **y** `[::1]:1337`.
+No quitar ninguno de los dos: sin `::1` nginx marca el upstream como caído y el panel de Strapi muestra
+"Unknown Server Error" (sobre todo en tipos únicos todavía vacíos, que responden 404). "Verificar producción" lo comprueba.
+
 ---
 
 ## 8b. Optimización de imágenes y SEO

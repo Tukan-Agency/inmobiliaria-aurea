@@ -181,7 +181,19 @@ jobs:
           curl -fsS https://markenses.com.gt/sitemap.xml | grep -q "<urlset"
           curl -fsS https://markenses.com.gt/robots.txt | grep -q "User-agent"
           curl -fsS -A "WhatsApp/2.23" https://markenses.com.gt/ | grep -q 'og:title'
-          ssh prod "docker inspect -f '{{.State.Health.Status}}' markenses-squoosh"
+          # El proxy de aaPanel usa "localhost" (IPv6 primero): el backend debe responder también en ::1
+          ssh prod "curl -fsS -g -o /dev/null 'http://[::1]:1337/_health'"
+          # Un 404 de Strapi debe llegar como 404 (no como 502 de nginx)
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://api.markenses.com.gt/api/ruta-inexistente)
+            test "$code" = "404" || { echo "API devolvió $code en vez de 404"; exit 1; }
+          done
+          for i in $(seq 1 12); do
+            status=$(ssh prod "docker inspect -f '{{.State.Health.Status}}' markenses-squoosh")
+            [ "$status" = "healthy" ] && break
+            sleep 10
+          done
+          echo "squoosh: $status"; test "$status" = "healthy"
           echo "Producción OK"
 
       - name: Limpiar llave

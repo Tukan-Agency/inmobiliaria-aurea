@@ -31,7 +31,10 @@ services:
       - ./uploads:/app/public/uploads # imágenes subidas desde Strapi (persistente)
     ports:
       # Solo localhost: el acceso público es por Nginx (aaPanel) en https://api.markenses.com.gt
+      # aaPanel usa proxy_pass http://localhost:1337 y "localhost" resuelve primero a ::1 (IPv6).
+      # Sin el puerto en ::1 nginx recibe "connection refused" y responde 502 de forma intermitente.
       - "127.0.0.1:1337:1337"
+      - "[::1]:1337:1337"
     security_opt:
       - no-new-privileges:true
     logging:
@@ -45,6 +48,8 @@ services:
     restart: unless-stopped
     environment:
       MAX_INPUT_BYTES: "25000000"
+      # Next.js escucha en $HOSTNAME (el id del contenedor); 0.0.0.0 permite el healthcheck por 127.0.0.1
+      HOSTNAME: "0.0.0.0"
     # Sin "ports": solo accesible desde el backend por la red interna de Docker
     mem_limit: 1g
     security_opt:
