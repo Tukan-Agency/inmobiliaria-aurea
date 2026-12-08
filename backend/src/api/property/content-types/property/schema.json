@@ -30,7 +30,7 @@
       "enum": ["Casa", "Terreno", "Apartamento", "Comercial", "Vehiculo", "Muebles", "Otros"],
       "required": true
     },
-    "status": {
+    "availability": {
       "type": "enumeration",
       "enum": ["Disponible", "Reservada", "Vendida"],
       "default": "Disponible",
@@ -88,6 +88,9 @@
       "multiple": true,
       "required": false,
       "allowedTypes": ["images"]
+    },
+    "externalImages": {
+      "type": "json"
     }
   }
 }

@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { seedProperties } from './seed/properties';
 
 export default {
   /**
@@ -39,6 +40,17 @@ export default {
           data: { action, role: publicRole.id, enabled: true },
         });
       }
+    }
+
+    const propertyCount = await strapi.db.query('api::property.property').count();
+    if (propertyCount === 0) {
+      for (const property of seedProperties) {
+        await strapi.documents('api::property.property').create({
+          data: property as any,
+          status: 'published',
+        });
+      }
+      strapi.log.info(`Seeded ${seedProperties.length} catalog publications`);
     }
   },
 };

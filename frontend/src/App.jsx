@@ -269,9 +269,9 @@ function ScrollManager() {
 }
 
 export default function App() {
-  const [properties, setProperties] = useState([])
+  const [properties, setProperties] = useState(null)
   const [settings, setSettings] = useState(defaultSiteSettings)
   useEffect(() => { getProperties().then(setProperties) }, [])
   useEffect(() => { getSiteSettings().then(setSettings) }, [])
-  return <SiteSettingsContext.Provider value={settings}>{!properties.length ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>}</SiteSettingsContext.Provider>
+  return <SiteSettingsContext.Provider value={settings}>{properties === null ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>}</SiteSettingsContext.Provider>
 }

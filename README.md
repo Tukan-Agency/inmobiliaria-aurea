@@ -10,7 +10,7 @@ Sitio de compra y venta con enfasis inmobiliario para casas, terrenos, apartamen
 - Consulta por WhatsApp con la propiedad y el precio precargados
 - Animaciones de entrada y desplazamiento suave
 - Panel de administracion Strapi
-- Contenido demo automatico mientras Strapi no tiene publicaciones
+- Nueve publicaciones iniciales creadas y publicadas desde Strapi
 
 ## Estructura
 
@@ -73,7 +73,7 @@ Ejemplo para el campo `amenities`:
 ["Alberca", "Jardin privado", "Seguridad 24/7"]
 ```
 
-Las entradas deben publicarse desde Strapi para aparecer en la API.
+Las entradas deben publicarse desde Strapi para aparecer en la API. En una base de datos vacia, Strapi crea una sola vez las nueve publicaciones iniciales de casas, terrenos, vehiculos y muebles; no vuelve a sembrarlas ni sobrescribe cambios cuando ya existe contenido.
 
 ## Marca y SEO desde Strapi
 
