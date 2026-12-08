@@ -109,7 +109,9 @@ footer { background:#0d0f0d; }
   .logo > img { width:32px; height:32px; }
   .logo strong { font-size:17px; }
   .logo small { font-size:8px; }
-  .nav { gap:28px; font-size:18px; }
+  .menu-button { position:relative; z-index:30; }
+  .menu-button.open { color:#fff; }
+  .nav { z-index:25; gap:28px; font-size:18px; }
   .nav .nav-cta { color:var(--ink); background:var(--lime); }
   .hero-section { height:max(680px,100svh); }
   .hero-content { left:24px; right:24px; top:48%; }

@@ -1,12 +1,12 @@
 # Markenses Compras y Ventas
 
-Sitio inmobiliario tipo catalogo para venta de casas, terrenos, apartamentos y espacios comerciales. Incluye un frontend React/Vite y un CMS Strapi para administrar propiedades, precios, superficies, disponibilidad, caracteristicas y galerias.
+Sitio de compra y venta con enfasis inmobiliario para casas, terrenos, apartamentos, vehiculos, muebles y otros articulos. Incluye un frontend React/Vite y un CMS Strapi para administrar publicaciones, precios, disponibilidad, caracteristicas y galerias.
 
 ## Funcionalidades
 
 - Catalogo adaptable a escritorio y movil
 - Categorias, busqueda y filtro por precio
-- Ficha individual con galeria y datos generales
+- Ficha individual con galeria y datos generales para cada publicacion
 - Consulta por WhatsApp con la propiedad y el precio precargados
 - Animaciones de entrada y desplazamiento suave
 - Panel de administracion Strapi
@@ -60,7 +60,7 @@ Desde Strapi se administran:
 
 - Titulo, URL y descripcion
 - Categoria y disponibilidad
-- Precio y superficie en m2
+- Precio, superficie en m2, ano, kilometraje y condicion
 - Recamaras, banos y estacionamientos
 - Ubicacion y direccion
 - Caracteristicas en formato JSON
