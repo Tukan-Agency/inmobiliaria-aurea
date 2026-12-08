@@ -27,6 +27,7 @@ export type SocialSettings = {
   location: string;
   whatsappNumber: string;
   socialImageUrl?: string;
+  website?: string;
 };
 
 export type SocialProperty = {
@@ -60,16 +61,17 @@ function loadFonts() {
   return fonts;
 }
 
-const measure = (value: string, size: number, weight: Weight = 800) => loadFonts()[weight].getAdvanceWidth(value, size);
+const measure = (value: string, size: number, weight: Weight = 800, spacing = 0) =>
+  loadFonts()[weight].getAdvanceWidth(value, size, spacing ? { letterSpacing: spacing } : undefined) - (spacing && value ? spacing * size : 0);
 
-type TextOptions = { weight?: Weight; fill?: string; opacity?: number; anchor?: 'start' | 'middle' | 'end' };
+type TextOptions = { weight?: Weight; fill?: string; opacity?: number; anchor?: 'start' | 'middle' | 'end'; spacing?: number };
 
 function text(value: string, x: number, y: number, size: number, options: TextOptions = {}) {
-  const { weight = 800, fill = WHITE, opacity, anchor = 'start' } = options;
+  const { weight = 800, fill = WHITE, opacity, anchor = 'start', spacing = 0 } = options;
   if (!value) return '';
-  const width = measure(value, size, weight);
+  const width = measure(value, size, weight, spacing);
   const left = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
-  const d = loadFonts()[weight].getPath(value, left, y, size).toPathData(1);
+  const d = loadFonts()[weight].getPath(value, left, y, size, spacing ? { letterSpacing: spacing } : undefined).toPathData(1);
   return `<path d="${d}" fill="${fill}"${opacity !== undefined ? ` fill-opacity="${opacity}"` : ''}/>`;
 }
 
@@ -255,13 +257,16 @@ const localPhone = (number: string) => {
   return digits.length === 11 && digits.startsWith('502') ? digits.slice(3) : digits;
 };
 
-function logo(x: number, y: number, height: number, settings: SocialSettings, anchor: 'start' | 'end' = 'start') {
+const logoWidth = (height: number, settings: SocialSettings) =>
+  height * (174 / 160) + height * 0.18 + Math.max(measure(settings.siteName, height * 0.5, 800), measure(settings.tagline, height * 0.27, 500));
+
+function logo(x: number, y: number, height: number, settings: SocialSettings, anchor: 'start' | 'end' | 'middle' = 'start') {
   const iconWidth = height * (174 / 160);
   const nameSize = height * 0.5;
   const taglineSize = height * 0.27;
   const gap = height * 0.18;
-  const textWidth = Math.max(measure(settings.siteName, nameSize, 800), measure(settings.tagline, taglineSize, 500));
-  const left = anchor === 'end' ? x - iconWidth - gap - textWidth : x;
+  const total = logoWidth(height, settings);
+  const left = anchor === 'end' ? x - total : anchor === 'middle' ? x - total / 2 : x;
   const textX = left + iconWidth + gap;
   return [
     `<image href="${brandIcon()}" x="${left}" y="${y}" width="${iconWidth}" height="${height}"/>`,
@@ -285,6 +290,10 @@ const defs = (width: number, height: number) => `
       <stop offset="0" stop-color="#050605" stop-opacity="0"/>
       <stop offset="1" stop-color="#050605" stop-opacity=".95"/>
     </linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".46" r=".72">
+      <stop offset="0" stop-color="#050605" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#050605" stop-opacity=".92"/>
+    </radialGradient>
     <clipPath id="canvas"><rect width="${width}" height="${height}"/></clipPath>
   </defs>`;
 
@@ -390,8 +399,8 @@ const card = (dataUri: string, x: number, y: number, width: number, height: numb
     <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="22" fill="none" stroke="${LIME}" stroke-width="7"/>
   </g>`;
 
-// Post 1 (1080x1080): anuncio con toda la información sobre la primera foto
-export async function renderPostCover(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
+// Plantilla 1 · Impacto: anuncio con toda la información sobre la primera foto
+async function coverImpacto(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
   const S = 1080;
   const urls = propertyImageUrls(property);
   const [bg, side1, side2] = await Promise.all([
@@ -477,8 +486,8 @@ export async function renderPostCover(strapi: Core.Strapi, property: SocialPrope
   return toJpeg(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">${defs(S, S)}<g clip-path="url(#canvas)">${parts.join('')}</g></svg>`, 86);
 }
 
-// Posts 2..N (1080x1080): foto completa con franja inferior de contacto y logo
-export async function renderPostPhoto(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
+// Plantilla 1 · Impacto: foto completa con franja inferior de contacto y logo
+async function photoImpacto(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
   const S = 1080;
   const urls = propertyImageUrls(property);
   const bg = await photo(strapi, urls[index], S, S);
@@ -530,4 +539,442 @@ export async function renderPostPhoto(strapi: Core.Strapi, property: SocialPrope
   }
 
   return toJpeg(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">${defs(S, S)}<g clip-path="url(#canvas)">${parts.join('')}</g></svg>`, 86);
+}
+
+/* ------------------------------------------------------------------ plantillas de posts */
+
+const SQUARE = 1080;
+const squareSvg = (parts: string[]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${SQUARE}" height="${SQUARE}" viewBox="0 0 ${SQUARE} ${SQUARE}">${defs(SQUARE, SQUARE)}<g clip-path="url(#canvas)">${parts.join('')}</g></svg>`;
+
+const CREAM = '#f7f7f4';
+const GRAY = '#5b5f58';
+
+const specValues = (property: SocialProperty, count: number) =>
+  (property.specifications || []).filter((item) => item?.value).slice(0, count).map((item) => ({ label: String(item.value), icon: item.icon }));
+
+const roundedImage = (dataUri: string, x: number, y: number, width: number, height: number, radius: number, id: string) =>
+  `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"/></clipPath><image href="${dataUri}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+
+// Botón con WhatsApp + número
+async function phoneButton(x: number, y: number, phone: string, options: { height?: number; fill?: string; color?: string; anchor?: 'start' | 'end' | 'middle' } = {}) {
+  const { height = 76, fill = INK, color = WHITE, anchor = 'start' } = options;
+  const size = height * 0.46;
+  const badge = height - 16;
+  const width = 8 + badge + 16 + measure(phone, size, 800) + 30;
+  const left = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
+  return {
+    width,
+    svg: `<rect x="${left}" y="${y}" width="${width}" height="${height}" rx="${height / 2}" fill="${fill}"/>${await whatsappBadge(left + 8, y + 8, badge)}${text(phone, left + 8 + badge + 16, y + height / 2 + size * 0.36, size, { weight: 800, fill: color })}`,
+  };
+}
+
+/* 2 · Editorial: foto arriba y ficha clara tipo revista */
+async function coverEditorial(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
+  const urls = propertyImageUrls(property);
+  const photoHeight = 600;
+  const bg = await photo(strapi, urls[0], SQUARE, photoHeight);
+  const parts: string[] = [`<rect width="${SQUARE}" height="${SQUARE}" fill="${CREAM}"/>`];
+  parts.push(bg ? `<image href="${bg}" x="0" y="0" width="${SQUARE}" height="${photoHeight}" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="${SQUARE}" height="${photoHeight}" fill="#1c211b"/>`);
+  parts.push(`<rect width="${SQUARE}" height="240" fill="url(#fadeTop)"/>`);
+  parts.push(logo(56, 48, 70, settings));
+  const label = kicker(property);
+  const labelWidth = measure(label, 22, 800, 0.12) + 48;
+  parts.push(`<rect x="${SQUARE - 56 - labelWidth}" y="56" width="${labelWidth}" height="50" fill="${LIME}"/>`);
+  parts.push(text(label, SQUARE - 56 - labelWidth / 2, 89, 22, { weight: 800, fill: INK, anchor: 'middle', spacing: 0.12 }));
+  parts.push(`<rect x="0" y="${photoHeight}" width="300" height="12" fill="${LIME}"/>`);
+
+  const left = 56;
+  const columnWidth = 600;
+  let y = photoHeight + 96;
+  const title = fit(property.title, [58, 52, 46, 40], 800, columnWidth, 2);
+  title.lines.forEach((line, index) => {
+    parts.push(text(line, left, y + index * title.size * 1.08, title.size, { weight: 800, fill: INK }));
+  });
+  y += (title.lines.length - 1) * title.size * 1.08 + 56;
+  const where = place(property);
+  if (where) {
+    parts.push(pinIcon(left, y - 24, 28, INK));
+    parts.push(text(truncate(where, 26, 700, columnWidth - 40), left + 40, y, 26, { weight: 700, fill: '#3d413b' }));
+    y += 54;
+  }
+  specValues(property, 3).forEach((spec, index) => {
+    const rowY = y + index * 42;
+    if (rowY > SQUARE - 40) return;
+    parts.push(`<rect x="${left}" y="${rowY - 16}" width="12" height="12" fill="${LIME}"/>`);
+    parts.push(text(truncate(spec.label, 24, 500, columnWidth - 30), left + 26, rowY, 24, { weight: 500, fill: GRAY }));
+  });
+
+  // Columna derecha: precio y contacto
+  const right = SQUARE - 56;
+  const colX = right - 300;
+  parts.push(`<rect x="${colX - 34}" y="${photoHeight + 60}" width="1.5" height="380" fill="#d9dbd4"/>`);
+  const price = priceLabel(property);
+  parts.push(text('PRECIO', colX, photoHeight + 100, 18, { weight: 800, fill: GRAY, spacing: 0.18 }));
+  const priceText = price || 'Consúltalo hoy';
+  parts.push(text(priceText, colX, photoHeight + 152, fit(priceText, [46, 40, 34, 30], 800, 300, 1).size, { weight: 800, fill: INK }));
+  parts.push(text('Agenda tu visita', colX, photoHeight + 236, 26, { weight: 800, fill: INK }));
+  parts.push(text('Te respondemos en minutos', colX, photoHeight + 270, 20, { weight: 500, fill: GRAY }));
+  const phone = localPhone(settings.whatsappNumber);
+  if (phone) parts.push((await phoneButton(colX, photoHeight + 300, phone, { height: 76 })).svg);
+  if (settings.website) parts.push(text(settings.website, colX, photoHeight + 432, 20, { weight: 700, fill: GRAY }));
+  return toJpeg(squareSvg(parts), 86);
+}
+
+async function photoEditorial(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
+  const urls = propertyImageUrls(property);
+  const margin = 48;
+  const photoHeight = 820;
+  const bg = await photo(strapi, urls[index], SQUARE - margin * 2, photoHeight);
+  const parts: string[] = [`<rect width="${SQUARE}" height="${SQUARE}" fill="${CREAM}"/>`];
+  if (bg) parts.push(`<image href="${bg}" x="${margin}" y="${margin}" width="${SQUARE - margin * 2}" height="${photoHeight}" preserveAspectRatio="xMidYMid slice"/>`);
+  parts.push(`<rect x="${margin}" y="${margin + photoHeight}" width="200" height="10" fill="${LIME}"/>`);
+  const label = kicker(property);
+  const labelWidth = measure(label, 20, 800, 0.12) + 40;
+  parts.push(`<rect x="${margin + 24}" y="${margin + 24}" width="${labelWidth}" height="44" fill="${INK}"/>`);
+  parts.push(text(label, margin + 24 + labelWidth / 2, margin + 53, 20, { weight: 800, fill: LIME, anchor: 'middle', spacing: 0.12 }));
+  const logoHeight = 50;
+  const capsuleWidth = logoWidth(logoHeight, settings) + 40;
+  parts.push(`<rect x="${SQUARE - margin - 24 - capsuleWidth}" y="${margin + 24}" width="${capsuleWidth}" height="${logoHeight + 28}" fill="${INK}" fill-opacity=".88"/>`);
+  parts.push(logo(SQUARE - margin - 44, margin + 38, logoHeight, settings, 'end'));
+
+  const phone = localPhone(settings.whatsappNumber);
+  let infoWidth = SQUARE - margin * 2;
+  if (phone) {
+    const button = await phoneButton(SQUARE - margin, 928, phone, { height: 72, anchor: 'end' });
+    parts.push(button.svg);
+    infoWidth -= button.width + 30;
+  }
+  parts.push(text(truncate(property.title, 30, 800, infoWidth), margin, 956, 30, { weight: 800, fill: INK }));
+  const where = place(property);
+  if (where) {
+    parts.push(pinIcon(margin, 974, 24, INK));
+    parts.push(text(truncate(where, 22, 700, infoWidth - 34), margin + 34, 994, 22, { weight: 700, fill: GRAY }));
+  }
+  return toJpeg(squareSvg(parts), 86);
+}
+
+/* 3 · Oportunidad: cinta, bloque verde y sello con el precio */
+const ribbon = (label: string) => {
+  const size = 26;
+  const cx = SQUARE - 150;
+  const cy = 150;
+  return `<g transform="rotate(45 ${cx} ${cy})"><rect x="${cx - 330}" y="${cy - 34}" width="660" height="68" fill="${LIME}"/><rect x="${cx - 330}" y="${cy + 30}" width="660" height="4" fill="#000" fill-opacity=".2"/>${text(label, cx, cy + size * 0.36, size, { weight: 800, fill: INK, anchor: 'middle', spacing: 0.14 })}</g>`;
+};
+
+function seal(cx: number, cy: number, radius: number, top: string, main: string) {
+  const parts = [
+    `<circle cx="${cx}" cy="${cy + 8}" r="${radius}" fill="#000" fill-opacity=".35"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${INK}"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="${radius - 12}" fill="none" stroke="${LIME}" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>`,
+    text(top, cx, cy - radius * 0.3, radius * 0.15, { weight: 800, fill: LIME, anchor: 'middle', spacing: 0.16 }),
+  ];
+  const fitted = fit(main, [radius * 0.34, radius * 0.29, radius * 0.24, radius * 0.2], 800, radius * 1.4, 2);
+  const lineHeight = fitted.size * 1.05;
+  const startY = cy + fitted.size * 0.4 - ((fitted.lines.length - 1) * lineHeight) / 2 + radius * 0.08;
+  fitted.lines.forEach((line, index) => parts.push(text(line, cx, startY + index * lineHeight, fitted.size, { weight: 800, anchor: 'middle' })));
+  return parts.join('');
+}
+
+async function coverOportunidad(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
+  const urls = propertyImageUrls(property);
+  const bg = await photo(strapi, urls[0], SQUARE, SQUARE);
+  const parts: string[] = [background(bg, SQUARE, SQUARE)];
+  parts.push(`<rect width="${SQUARE}" height="${SQUARE}" fill="#000" fill-opacity=".12"/>`);
+  parts.push(`<rect width="${SQUARE}" height="280" fill="url(#fadeTop)"/>`);
+  parts.push(logo(56, 52, 74, settings));
+  if (property.availability !== 'Vendida') parts.push(ribbon('¡OPORTUNIDAD!'));
+
+  // Barra inferior de contacto
+  const barTop = 912;
+  parts.push(`<rect y="${barTop}" width="${SQUARE}" height="${SQUARE - barTop}" fill="${INK}"/>`);
+  parts.push(text('¡ESCRÍBENOS HOY!', 56, barTop + 70, 26, { weight: 800, fill: LIME, spacing: 0.1 }));
+  parts.push(text('Agenda tu visita sin compromiso', 56, barTop + 110, 24, { weight: 500, opacity: 0.8 }));
+  const phone = localPhone(settings.whatsappNumber);
+  if (phone) {
+    parts.push(await whatsappBadge(SQUARE - 56 - measure(phone, 64, 800) - 100, barTop + 42, 84));
+    parts.push(text(phone, SQUARE - 56, barTop + 108, 64, { weight: 800, anchor: 'end' }));
+  }
+
+  // Bloque verde con la información (crece hacia arriba)
+  const blockWidth = 720;
+  const inner = blockWidth - 112;
+  const title = fit(property.title, [74, 64, 56, 48], 800, inner, 3);
+  const where = place(property);
+  const lineHeight = title.size * 1.02;
+  const blockHeight = 56 + 24 + 20 + title.lines.length * lineHeight + (where ? 60 : 0) + 48;
+  const blockTop = barTop - blockHeight;
+  parts.push(`<rect x="0" y="${blockTop}" width="${blockWidth}" height="${blockHeight}" fill="${LIME}"/>`);
+  parts.push(`<path d="M${blockWidth} ${blockTop} L${blockWidth + 64} ${blockTop} L${blockWidth} ${barTop} Z" fill="${LIME}"/>`);
+  let y = blockTop + 56 + 24;
+  parts.push(text(kicker(property), 56, y, 24, { weight: 800, fill: INK, spacing: 0.12 }));
+  y += 20;
+  title.lines.forEach((line) => {
+    y += lineHeight;
+    parts.push(text(line, 56, y, title.size, { weight: 800, fill: INK }));
+  });
+  if (where) {
+    y += 56;
+    parts.push(pinIcon(56, y - 26, 30, INK));
+    parts.push(text(truncate(where, 28, 700, inner - 44), 98, y, 28, { weight: 700, fill: INK }));
+  }
+
+  // Sello circular: precio o primer dato destacado
+  const price = priceLabel(property);
+  const spec = specValues(property, 1)[0];
+  parts.push(seal(SQUARE - 196, Math.min(Math.max(360, blockTop - 40), blockTop - 20), 150, price || !spec ? 'PRECIO' : 'DESTACADO', price || spec?.label || 'Consúltalo'));
+  return toJpeg(squareSvg(parts), 86);
+}
+
+async function photoOportunidad(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
+  const urls = propertyImageUrls(property);
+  const bg = await photo(strapi, urls[index], SQUARE, SQUARE);
+  const parts: string[] = [background(bg, SQUARE, SQUARE)];
+  if (property.availability !== 'Vendida') parts.push(ribbon('¡OPORTUNIDAD!'));
+  const band = 160;
+  const top = SQUARE - band;
+  parts.push(`<rect y="${top}" width="${SQUARE}" height="${band}" fill="${LIME}"/>`);
+  const phone = localPhone(settings.whatsappNumber);
+  let infoWidth = SQUARE - 112;
+  if (phone) {
+    const button = await phoneButton(SQUARE - 48, top + 42, phone, { height: 76, anchor: 'end' });
+    parts.push(button.svg);
+    infoWidth -= button.width + 20;
+  }
+  parts.push(text(kicker(property), 56, top + 50, 20, { weight: 800, fill: INK, spacing: 0.12 }));
+  parts.push(text(truncate(property.title, 32, 800, infoWidth), 56, top + 92, 32, { weight: 800, fill: INK }));
+  const where = place(property);
+  if (where) parts.push(text(truncate(where, 22, 700, infoWidth), 56, top + 128, 22, { weight: 700, fill: INK, opacity: 0.75 }));
+  const logoHeight = 56;
+  parts.push(`<rect x="36" y="36" width="${logoWidth(logoHeight, settings) + 40}" height="${logoHeight + 32}" rx="${(logoHeight + 32) / 2}" fill="${INK}" fill-opacity=".88"/>`);
+  parts.push(logo(56, 52, logoHeight, settings));
+  return toJpeg(squareSvg(parts), 86);
+}
+
+/* 4 · Mosaico: collage de fotos y ficha oscura */
+async function coverMosaico(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
+  const urls = propertyImageUrls(property);
+  const gap = 16;
+  const pad = 40;
+  const top = 40;
+  const collageHeight = 560;
+  const hasSides = urls.length >= 3;
+  const mainWidth = hasSides ? 640 : SQUARE - pad * 2;
+  const sideWidth = SQUARE - pad * 2 - mainWidth - gap;
+  const sideHeight = (collageHeight - gap) / 2;
+  const [main, side1, side2] = await Promise.all([
+    photo(strapi, urls[0], mainWidth, collageHeight),
+    hasSides ? photo(strapi, urls[1], sideWidth, sideHeight) : Promise.resolve(null),
+    hasSides ? photo(strapi, urls[2], sideWidth, sideHeight) : Promise.resolve(null),
+  ]);
+  const parts: string[] = [`<rect width="${SQUARE}" height="${SQUARE}" fill="${INK}"/>`];
+  parts.push(main ? roundedImage(main, pad, top, mainWidth, collageHeight, 22, 'm0') : `<rect x="${pad}" y="${top}" width="${mainWidth}" height="${collageHeight}" rx="22" fill="#1c211b"/>`);
+  if (side1) parts.push(roundedImage(side1, pad + mainWidth + gap, top, sideWidth, sideHeight, 22, 'm1'));
+  if (side2) parts.push(roundedImage(side2, pad + mainWidth + gap, top + sideHeight + gap, sideWidth, sideHeight, 22, 'm2'));
+  if (urls.length > 3 && side2) {
+    const extra = `+${urls.length - 3} fotos`;
+    const width = measure(extra, 22, 800) + 36;
+    parts.push(`<rect x="${SQUARE - pad - width - 16}" y="${top + collageHeight - 62}" width="${width}" height="46" rx="23" fill="${INK}" fill-opacity=".85"/>`);
+    parts.push(text(extra, SQUARE - pad - 16 - width / 2, top + collageHeight - 31, 22, { weight: 800, anchor: 'middle' }));
+  }
+  const label = kicker(property);
+  const labelWidth = measure(label, 22, 800, 0.1) + 44;
+  parts.push(`<rect x="${pad + 20}" y="${top + 20}" width="${labelWidth}" height="50" rx="25" fill="${LIME}"/>`);
+  parts.push(text(label, pad + 20 + labelWidth / 2, top + 53, 22, { weight: 800, fill: INK, anchor: 'middle', spacing: 0.1 }));
+
+  // Ficha
+  const infoTop = top + collageHeight + 40;
+  const columnWidth = 620;
+  let y = infoTop;
+  const title = fit(property.title, [56, 50, 44, 38], 800, columnWidth, 2);
+  title.lines.forEach((line) => {
+    y += title.size * 1.04;
+    parts.push(text(line, pad, y, title.size, { weight: 800 }));
+  });
+  const where = place(property);
+  if (where) {
+    y += 48;
+    parts.push(pinIcon(pad, y - 24, 28));
+    parts.push(text(truncate(where, 26, 700, columnWidth - 40), pad + 40, y, 26, { weight: 700, fill: LIME }));
+  }
+  y += 30;
+  let x = pad;
+  for (const spec of specValues(property, 3)) {
+    const size = 22;
+    const hasIcon = Boolean(spec.icon);
+    const label = truncate(spec.label, size, 700, columnWidth - 90);
+    const width = (hasIcon ? 58 : 22) + measure(label, size, 700) + 22;
+    if (x + width > pad + columnWidth) {
+      x = pad;
+      y += 64;
+    }
+    if (y + 52 > SQUARE - 36) break;
+    parts.push(`<rect x="${x}" y="${y}" width="${width}" height="52" rx="26" fill="none" stroke="#ffffff" stroke-opacity=".3" stroke-width="2"/>`);
+    if (hasIcon) parts.push(placeIcon(await iconSvg(spec.icon, LIME), x + 18, y + 12, 28));
+    parts.push(text(label, x + (hasIcon ? 58 : 22), y + 34, size, { weight: 700 }));
+    x += width + 12;
+  }
+
+  // Columna derecha
+  const colX = pad + columnWidth + 44;
+  const colWidth = SQUARE - pad - colX;
+  parts.push(`<rect x="${colX - 22}" y="${infoTop + 4}" width="1.5" height="${SQUARE - infoTop - 44}" fill="#ffffff" fill-opacity=".18"/>`);
+  parts.push(logo(colX, infoTop + 4, 54, settings));
+  const price = priceLabel(property);
+  parts.push(text('PRECIO', colX, infoTop + 126, 18, { weight: 800, fill: LIME, spacing: 0.18 }));
+  const priceText = price || 'Consúltalo';
+  parts.push(text(priceText, colX, infoTop + 172, fit(priceText, [40, 34, 30, 26], 800, colWidth, 1).size, { weight: 800 }));
+  parts.push(text('Agenda tu visita', colX, infoTop + 262, 24, { weight: 800 }));
+  parts.push(text('Te respondemos en minutos', colX, infoTop + 294, 19, { weight: 500, opacity: 0.7 }));
+  const phone = localPhone(settings.whatsappNumber);
+  if (phone) {
+    const size = fit(phone, [34, 30, 26], 800, colWidth - 70, 1).size;
+    parts.push(await whatsappBadge(colX, SQUARE - 104, 56));
+    parts.push(text(phone, colX + 70, SQUARE - 64, size, { weight: 800 }));
+  }
+  return toJpeg(squareSvg(parts), 86);
+}
+
+async function photoMosaico(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
+  const urls = propertyImageUrls(property);
+  const pad = 40;
+  const photoHeight = 830;
+  const bg = await photo(strapi, urls[index], SQUARE - pad * 2, photoHeight);
+  const parts: string[] = [`<rect width="${SQUARE}" height="${SQUARE}" fill="${INK}"/>`];
+  if (bg) parts.push(roundedImage(bg, pad, pad, SQUARE - pad * 2, photoHeight, 22, 'p0'));
+  const counter = `FOTO ${index + 1} DE ${urls.length}`;
+  const counterWidth = measure(counter, 18, 800, 0.12) + 36;
+  parts.push(`<rect x="${SQUARE - pad - 20 - counterWidth}" y="${pad + 20}" width="${counterWidth}" height="42" rx="21" fill="${INK}" fill-opacity=".82"/>`);
+  parts.push(text(counter, SQUARE - pad - 20 - counterWidth / 2, pad + 47, 18, { weight: 800, anchor: 'middle', spacing: 0.12 }));
+  const footerTop = pad + photoHeight;
+  parts.push(logo(pad, footerTop + 52, 70, settings));
+  const phone = localPhone(settings.whatsappNumber);
+  const right = SQUARE - pad;
+  let infoRight = right;
+  if (phone) {
+    const size = 40;
+    parts.push(text(phone, right, footerTop + 106, size, { weight: 800, anchor: 'end' }));
+    parts.push(await whatsappBadge(right - measure(phone, size, 800) - 66, footerTop + 68, 52));
+    infoRight = right - measure(phone, size, 800) - 90;
+  }
+  const infoLeft = pad + logoWidth(70, settings) + 40;
+  const infoWidth = infoRight - infoLeft;
+  if (infoWidth > 160) {
+    parts.push(text(truncate(property.title, 26, 800, infoWidth), infoLeft, footerTop + 86, 26, { weight: 800 }));
+    const where = place(property);
+    if (where) parts.push(text(truncate(where, 20, 700, infoWidth), infoLeft, footerTop + 118, 20, { weight: 700, fill: LIME }));
+  }
+  return toJpeg(squareSvg(parts), 86);
+}
+
+/* 5 · Elegante: composición centrada con marco fino */
+async function coverElegante(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings) {
+  const urls = propertyImageUrls(property);
+  const bg = await photo(strapi, urls[0], SQUARE, SQUARE);
+  const center = SQUARE / 2;
+  const parts: string[] = [background(bg, SQUARE, SQUARE)];
+  parts.push(`<rect width="${SQUARE}" height="${SQUARE}" fill="url(#vignette)"/>`);
+  parts.push(`<rect x="36" y="36" width="${SQUARE - 72}" height="${SQUARE - 72}" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.5"/>`);
+  parts.push(logo(center, 86, 70, settings, 'middle'));
+
+  const label = kicker(property);
+  const labelWidth = measure(label, 22, 800, 0.24);
+  let y = 300;
+  parts.push(text(label, center, y, 22, { weight: 800, fill: LIME, anchor: 'middle', spacing: 0.24 }));
+  parts.push(`<rect x="${center - labelWidth / 2 - 90}" y="${y - 9}" width="64" height="2" fill="${LIME}"/>`);
+  parts.push(`<rect x="${center + labelWidth / 2 + 26}" y="${y - 9}" width="64" height="2" fill="${LIME}"/>`);
+  const title = fit(property.title, [86, 76, 66, 58], 800, 880, 3);
+  y += 26;
+  title.lines.forEach((line) => {
+    y += title.size * 1.02;
+    parts.push(text(line, center, y, title.size, { weight: 800, anchor: 'middle' }));
+  });
+  const where = place(property);
+  if (where) {
+    y += 58;
+    const value = truncate(where, 30, 500, 820);
+    const width = measure(value, 30, 500);
+    parts.push(pinIcon(center - width / 2 - 22, y - 26, 30));
+    parts.push(text(value, center + 18, y, 30, { weight: 500, anchor: 'middle' }));
+  }
+  const specs = specValues(property, 3).map((spec) => spec.label);
+  if (specs.length) {
+    y += 52;
+    parts.push(text(truncate(specs.join('  ·  '), 24, 700, 860), center, y, 24, { weight: 700, fill: LIME, anchor: 'middle' }));
+  }
+  const price = priceLabel(property);
+  if (price && y < 740) {
+    y += 76;
+    parts.push(text(price, center, y, 54, { weight: 800, anchor: 'middle' }));
+  }
+
+  // Llamado a la acción y contacto
+  const ctaLabel = 'AGENDA TU VISITA';
+  const ctaWidth = measure(ctaLabel, 26, 800, 0.14) + 96;
+  const ctaY = 830;
+  parts.push(`<rect x="${center - ctaWidth / 2}" y="${ctaY}" width="${ctaWidth}" height="72" rx="36" fill="${LIME}"/>`);
+  parts.push(text(ctaLabel, center, ctaY + 46, 26, { weight: 800, fill: INK, anchor: 'middle', spacing: 0.14 }));
+  const phone = localPhone(settings.whatsappNumber);
+  if (phone) {
+    const size = 40;
+    const width = 52 + 16 + measure(phone, size, 800);
+    parts.push(await whatsappBadge(center - width / 2, 942, 52));
+    parts.push(text(phone, center - width / 2 + 68, 982, size, { weight: 800 }));
+  }
+  return toJpeg(squareSvg(parts), 86);
+}
+
+async function photoElegante(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number) {
+  const urls = propertyImageUrls(property);
+  const bg = await photo(strapi, urls[index], SQUARE, SQUARE);
+  const center = SQUARE / 2;
+  const parts: string[] = [background(bg, SQUARE, SQUARE)];
+  parts.push(`<rect y="${SQUARE - 360}" width="${SQUARE}" height="360" fill="url(#fadeBottom)"/>`);
+  parts.push(`<rect x="36" y="36" width="${SQUARE - 72}" height="${SQUARE - 72}" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5"/>`);
+  // Tarjeta flotante centrada
+  const cardWidth = 900;
+  const cardHeight = 150;
+  const cardX = center - cardWidth / 2;
+  const cardY = SQUARE - 72 - cardHeight;
+  parts.push(`<rect x="${cardX}" y="${cardY}" width="${cardWidth}" height="${cardHeight}" rx="28" fill="${INK}" fill-opacity=".9" stroke="${LIME}" stroke-opacity=".7" stroke-width="2"/>`);
+  parts.push(logo(cardX + 34, cardY + 40, 70, settings));
+  const phone = localPhone(settings.whatsappNumber);
+  const right = cardX + cardWidth - 34;
+  let infoRight = right;
+  if (phone) {
+    parts.push(text(phone, right, cardY + 100, 40, { weight: 800, anchor: 'end' }));
+    parts.push(text('ESCRÍBENOS', right, cardY + 56, 18, { weight: 800, fill: LIME, anchor: 'end', spacing: 0.2 }));
+    infoRight = right - measure(phone, 40, 800) - 34;
+  }
+  const infoLeft = cardX + 34 + logoWidth(70, settings) + 34;
+  const infoWidth = infoRight - infoLeft;
+  if (infoWidth > 140) {
+    parts.push(`<rect x="${infoLeft - 18}" y="${cardY + 34}" width="1.5" height="${cardHeight - 68}" fill="#ffffff" fill-opacity=".2"/>`);
+    parts.push(text(truncate(property.title, 24, 800, infoWidth), infoLeft, cardY + 72, 24, { weight: 800 }));
+    const where = place(property);
+    if (where) parts.push(text(truncate(where, 19, 700, infoWidth), infoLeft, cardY + 104, 19, { weight: 700, fill: LIME }));
+  }
+  // Etiqueta superior centrada
+  const label = kicker(property);
+  const labelWidth = measure(label, 20, 800, 0.2) + 48;
+  parts.push(`<rect x="${center - labelWidth / 2}" y="70" width="${labelWidth}" height="46" rx="23" fill="${INK}" fill-opacity=".75"/>`);
+  parts.push(text(label, center, 100, 20, { weight: 800, fill: LIME, anchor: 'middle', spacing: 0.2 }));
+  return toJpeg(squareSvg(parts), 86);
+}
+
+export const POST_TEMPLATES = [
+  { id: 1, name: 'Impacto' },
+  { id: 2, name: 'Editorial' },
+  { id: 3, name: 'Oportunidad' },
+  { id: 4, name: 'Mosaico' },
+  { id: 5, name: 'Elegante' },
+];
+
+const covers = [coverImpacto, coverEditorial, coverOportunidad, coverMosaico, coverElegante];
+const photos = [photoImpacto, photoEditorial, photoOportunidad, photoMosaico, photoElegante];
+
+// Post n (1 = anuncio, 2..N = cada foto) con la plantilla elegida (1..5)
+export function renderPost(strapi: Core.Strapi, property: SocialProperty, settings: SocialSettings, index: number, template = 1) {
+  const position = Math.min(Math.max(Math.trunc(template) || 1, 1), POST_TEMPLATES.length) - 1;
+  return index === 1 ? covers[position](strapi, property, settings) : photos[position](strapi, property, settings, index - 1);
 }

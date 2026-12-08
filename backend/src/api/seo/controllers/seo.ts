@@ -1,9 +1,9 @@
 import type { Core } from '@strapi/strapi';
 import {
+  POST_TEMPLATES,
   propertyImageUrls,
   renderHomeOg,
-  renderPostCover,
-  renderPostPhoto,
+  renderPost,
   renderPropertyOg,
   type SocialSettings,
 } from '../../../utils/social-images';
@@ -46,6 +46,7 @@ async function loadSettings(strapi: Core.Strapi) {
     location: settings?.location || 'San Marcos, Guatemala',
     whatsappNumber: settings?.whatsappNumber || '50258998797',
     socialImageUrl: settings?.socialImage?.url || '',
+    website: String(settings?.siteUrl || DEFAULT_SITE_URL).replace(/^https?:\/\//, '').replace(/\/$/, ''),
   };
   return {
     social,
@@ -77,7 +78,7 @@ async function cachedImage(key: string, render: () => Promise<Buffer>) {
   if (hit) return hit;
   const buffer = await render();
   imageCache.set(key, buffer);
-  if (imageCache.size > 80) imageCache.delete(imageCache.keys().next().value as string);
+  if (imageCache.size > 150) imageCache.delete(imageCache.keys().next().value as string);
   return buffer;
 }
 
@@ -202,6 +203,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.body = {
       slug: property.slug,
       title: property.title,
+      templates: POST_TEMPLATES,
       items: Array.from({ length: total }, (_value, index) => ({
         index: index + 1,
         kind: index === 0 ? 'anuncio' : 'foto',
@@ -219,11 +221,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const total = Math.max(1, propertyImageUrls(property).length);
     if (index > total) return ctx.notFound();
     const settings = await loadSettings(strapi);
-    const key = `post-${slug}-${index}-${stamp(property.updatedAt)}-${settings.version}`;
-    const buffer = await cachedImage(key, () =>
-      index === 1 ? renderPostCover(strapi, property, settings.social) : renderPostPhoto(strapi, property, settings.social, index - 1),
-    );
+    const template = Math.min(Math.max(Number.parseInt(String(ctx.query?.plantilla ?? '1'), 10) || 1, 1), POST_TEMPLATES.length);
+    const key = `post-${slug}-${index}-t${template}-${stamp(property.updatedAt)}-${settings.version}`;
+    const buffer = await cachedImage(key, () => renderPost(strapi, property, settings.social, index, template));
     const download = ctx.query?.download !== undefined;
-    sendJpeg(ctx, buffer, download ? `${slug}-post-${index}.jpg` : undefined);
+    const name = POST_TEMPLATES[template - 1].name.toLowerCase();
+    sendJpeg(ctx, buffer, download ? `${slug}-${name}-${index}.jpg` : undefined);
   },
 });

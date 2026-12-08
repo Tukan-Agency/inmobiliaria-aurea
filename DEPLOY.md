@@ -185,7 +185,8 @@ No quitar ninguno de los dos: sin `::1` nginx marca el upstream como caído y el
 
 **Imágenes generadas (portadas y posts):** `backend/src/utils/social-images.ts` (sharp + texto en trazos con opentype.js 1.3.4 y Manrope).
 - Portada para compartir 1200×630: `/api/seo/og-image/<slug>.jpg` (y `/api/seo/og-image.jpg` del inicio; si en Configuración del sitio hay "Imagen para compartir", se usa esa).
-- Posts 1080×1080: `/api/seo/posts/<slug>` (lista) y `/api/seo/posts/<slug>/<n>.jpg[?download]`. 1 = anuncio; 2..N = foto + franja de contacto.
+- Posts 1080×1080: `/api/seo/posts/<slug>` (lista) y `/api/seo/posts/<slug>/<n>.jpg?plantilla=<1-5>[&download]`. 1 = anuncio; 2..N = foto + franja de contacto.
+- Plantillas (`POST_TEMPLATES`): 1 Impacto, 2 Editorial, 3 Oportunidad, 4 Mosaico, 5 Elegante. Para agregar una: crear `coverX`/`photoX` y sumarla a `covers`, `photos` y `POST_TEMPLATES`.
 - En Strapi aparecen en el panel lateral **Posts para redes sociales** al editar una publicación (solo publicaciones publicadas).
 - No actualizar `opentype.js` a 2.x: deforma letras como la "O".
 - Facebook guarda en caché la vista previa: tras cambiar una publicación, usar "Volver a extraer" en https://developers.facebook.com/tools/debug/.
