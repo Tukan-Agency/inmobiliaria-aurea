@@ -255,3 +255,18 @@ footer { background:#0d0f0d; }
   .header .nav > a:not(.nav-cta):after { content:'↗'; float:right; color:var(--lime); font-size:18px; }
   .header .nav .nav-cta { margin-top:28px; padding:18px 20px; border:0; justify-content:space-between; color:#111310; background:var(--lime); font-size:13px; letter-spacing:.04em; }
 }
+
+/* Dynamic specifications configured in Strapi with Iconify identifiers. */
+.specs { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.specs div { min-width:0; min-height:54px; }
+.specs svg { width:20px; height:20px; color:#151713; }
+.specs strong { overflow-wrap:anywhere; }
+
+@media (max-width:1100px) {
+  .specs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 12px; }
+  .specs div,.specs div:first-child { padding:0; border:0; }
+}
+
+@media (max-width:480px) {
+  .specs { grid-template-columns:1fr; }
+}

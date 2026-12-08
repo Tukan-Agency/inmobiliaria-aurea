@@ -32,13 +32,14 @@ const normalize = (item) => {
     area: Number(data.area),
     status: data.availability || data.status,
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
+    specifications: Array.isArray(data.specifications) ? data.specifications : [],
     images: managedImages.length ? managedImages : (data.externalImages || []),
   }
 }
 
 export async function getProperties() {
   try {
-    const response = await fetch(`${API_URL}/api/properties?populate=images&sort=featured:desc,createdAt:desc`)
+    const response = await fetch(`${API_URL}/api/properties?populate[images]=true&populate[specifications]=true&sort=featured:desc,createdAt:desc`)
     if (!response.ok) throw new Error('Strapi no disponible')
     const payload = await response.json()
     return payload.data?.map(normalize) || []

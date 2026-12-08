@@ -51,6 +51,22 @@ export default {
         });
       }
       strapi.log.info(`Seeded ${seedProperties.length} catalog publications`);
+    } else {
+      const publications = await strapi.documents('api::property.property').findMany({
+        status: 'published',
+        populate: ['specifications'],
+      } as any);
+
+      for (const publication of publications as any[]) {
+        if (publication.specifications?.length) continue;
+        const seeded = seedProperties.find((item) => item.slug === publication.slug);
+        if (!seeded?.specifications) continue;
+        await strapi.documents('api::property.property').update({
+          documentId: publication.documentId,
+          data: { specifications: seeded.specifications } as any,
+          status: 'published',
+        });
+      }
     }
   },
 };

@@ -83,6 +83,11 @@
     "amenities": {
       "type": "json"
     },
+    "specifications": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.specification"
+    },
     "images": {
       "type": "media",
       "multiple": true,

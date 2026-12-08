@@ -61,6 +61,9 @@ function addWhatsappButton(doc, url, y, dark = false) {
 }
 
 function getSpecifications(property) {
+  if (property.specifications?.length) {
+    return property.specifications.map((specification) => [specification.label, specification.value])
+  }
   return [
     property.area > 0 && ['Superficie', `${Number(property.area).toLocaleString('es-GT')} m2`],
     property.bedrooms > 0 && ['Recamaras', property.bedrooms],

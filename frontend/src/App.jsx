@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, FileDown, Gauge, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, SquareParking, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Icon } from '@iconify/react'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { defaultSiteSettings, getProperties, getSiteSettings } from './api'
 import './App.css'
 
@@ -141,7 +142,7 @@ function PropertyCard({ property, index }) {
         <span className="view-property">Ver publicacion <ArrowRight size={16} /></span>
       </div>
       <div className="card-body">
-        <div className="card-topline"><span>{property.category}</span><span>{property.category === 'Vehiculo' ? `${property.year || 'Modelo reciente'} · ${(property.mileage || 0).toLocaleString('es-GT')} km` : property.area ? `${property.area.toLocaleString('es-GT')} m2` : property.condition}</span></div>
+        <div className="card-topline"><span>{property.category}</span><span>{property.specifications?.[0]?.value || (property.area ? `${property.area.toLocaleString('es-GT')} m2` : property.condition)}</span></div>
         <h3>{property.title}</h3>
         <p className="location"><MapPin size={15} /> {property.location}</p>
         <div className="card-footer">
@@ -173,7 +174,7 @@ function Home({ properties }) {
       <Header dark />
       <div className="hero-background" />
       <div className="hero-content">
-        <p className="eyebrow">COMPRA Y VENTA CON CONFIANZA</p>
+        <p className="eyebrow">COMPRA Y VENTA EN SAN MARCOS</p>
         <h1>Encuentra eso<br /><em>que estas buscando.</em></h1>
         <p className="hero-copy">Casas, terrenos, vehiculos y articulos seleccionados. Conectamos buenas oportunidades con personas listas para dar el siguiente paso.</p>
         <a className="hero-link" href="#catalogo">Explorar catalogo <ArrowRight size={18} /></a>
@@ -229,6 +230,15 @@ function PropertyDetail({ properties }) {
     }
   }
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
+  const specifications = property.specifications?.length ? property.specifications : [
+    property.area > 0 && { label: 'Superficie', value: `${property.area.toLocaleString('es-GT')} m2`, icon: 'solar:ruler-cross-pen-outline' },
+    property.year > 0 && { label: 'Modelo', value: String(property.year), icon: 'solar:calendar-outline' },
+    property.mileage > 0 && { label: 'Kilometraje', value: `${property.mileage.toLocaleString('es-GT')} km`, icon: 'solar:speedometer-low-outline' },
+    property.condition && { label: 'Condicion', value: property.condition, icon: 'solar:shield-check-outline' },
+    property.bedrooms > 0 && { label: 'Recamaras', value: String(property.bedrooms), icon: 'solar:bed-outline' },
+    property.bathrooms > 0 && { label: 'Banos', value: String(property.bathrooms), icon: 'solar:bath-outline' },
+    property.parkingSpaces > 0 && { label: 'Estacionamientos', value: String(property.parkingSpaces), icon: 'solar:garage-outline' },
+  ].filter(Boolean)
   return <div className="detail-page">
     <Seo title={property.title} description={property.description} image={property.images[0]} type="product" />
     <Header />
@@ -244,13 +254,7 @@ function PropertyDetail({ properties }) {
           <h1>{property.title}</h1>
           <p className="detail-location"><MapPin size={18} /> {property.address || property.location}</p>
           <div className="specs">
-            {property.area > 0 && <div><LandPlot /><strong>{property.area.toLocaleString('es-GT')} m2</strong><span>Superficie</span></div>}
-            {property.year > 0 && <div><CalendarDays /><strong>{property.year}</strong><span>Modelo</span></div>}
-            {property.mileage > 0 && <div><Gauge /><strong>{property.mileage.toLocaleString('es-GT')} km</strong><span>Recorrido</span></div>}
-            {property.category === 'Vehiculo' && property.condition && <div><CarFront /><strong>{property.condition}</strong><span>Condicion</span></div>}
-            {property.bedrooms > 0 && <div><BedDouble /><strong>{property.bedrooms}</strong><span>Recamaras</span></div>}
-            {property.bathrooms > 0 && <div><Bath /><strong>{property.bathrooms}</strong><span>Banos</span></div>}
-            {property.parkingSpaces > 0 && <div><SquareParking /><strong>{property.parkingSpaces}</strong><span>Estacionamientos</span></div>}
+            {specifications.map((specification, index) => <div key={specification.id || `${specification.label}-${index}`}><Icon icon={specification.icon || 'solar:info-circle-outline'} /><strong>{specification.value}</strong><span>{specification.label}</span></div>)}
           </div>
           <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
@@ -266,7 +270,7 @@ function PropertyDetail({ properties }) {
 
 function Footer() {
   const settings = useSiteSettings()
-  return <footer id="contacto"><Logo /><div><p>Buenas oportunidades.<br />Decisiones bien acompanadas.</p><a href={`https://wa.me/${settings.whatsappNumber}`} target="_blank" rel="noreferrer">WhatsApp: +{settings.whatsappNumber}</a></div><div className="footer-bottom"><span>© 2026 {settings.siteName} {settings.tagline}</span><span>{settings.location}</span></div></footer>
+  return <footer id="contacto"><Logo /><div><p>Buenas oportunidades.<br />Decisiones bien acompanadas.</p><a href={`https://wa.me/${settings.whatsappNumber}`} target="_blank" rel="noreferrer">WhatsApp: +{settings.whatsappNumber}</a></div><div className="footer-bottom"><span>© 2026 {settings.siteName} {settings.tagline}  | Desarrollado por: <a target="_blank" href="https://lionsoft.cloud"><b>Lionsoft</b></a></span><span>{settings.location}</span></div></footer>
 }
 
 function ScrollManager() {

@@ -76,6 +76,28 @@ Ejemplo para el campo `amenities`:
 
 Las entradas deben publicarse desde Strapi para aparecer en la API. En una base de datos vacia, Strapi crea una sola vez las nueve publicaciones iniciales de casas, terrenos, vehiculos y muebles; no vuelve a sembrarlas ni sobrescribe cambios cuando ya existe contenido.
 
+### Caracteristicas dinamicas con Iconify
+
+En cada **Publicacion** utiliza el campo repetible **Caracteristicas con icono**. Cada elemento tiene:
+
+- `label`: nombre visible, por ejemplo `Superficie`, `Kilometraje` o `Material`
+- `value`: valor visible, por ejemplo `460 m2`, `38,500 km` o `Madera de roble`
+- `icon`: identificador copiado desde [Iconify](https://icon-sets.iconify.design/), por ejemplo `solar:bed-outline`
+
+Puedes agregar tantos elementos como necesites y ordenarlos desde Strapi. El sitio y la ficha PDF utilizan esa misma lista. Ejemplos recomendados:
+
+```text
+solar:ruler-cross-pen-outline  Superficie
+solar:bed-outline              Recamaras
+solar:bath-outline             Banos
+solar:garage-outline           Estacionamientos
+solar:calendar-outline         Modelo del vehiculo
+solar:speedometer-low-outline  Kilometraje
+solar:shield-check-outline     Condicion
+solar:sofa-2-outline           Piezas de un mueble
+solar:layers-outline           Material
+```
+
 ## Marca y SEO desde Strapi
 
 En el panel abre **Content Manager > Configuracion del sitio**. Este apartado unico permite cambiar sin editar codigo:
