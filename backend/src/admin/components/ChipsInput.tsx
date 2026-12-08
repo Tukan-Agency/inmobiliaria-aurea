@@ -5,9 +5,9 @@ import { useIntl, type MessageDescriptor } from 'react-intl';
 type ChipsInputProps = {
   attribute: { type: string };
   disabled?: boolean;
-  error?: MessageDescriptor;
+  error?: MessageDescriptor | string;
   hint?: string;
-  intlLabel: MessageDescriptor;
+  intlLabel: MessageDescriptor | string;
   name: string;
   onChange: (event: { target: { name: string; type: string; value: string[] } }) => void;
   required?: boolean;
@@ -19,7 +19,14 @@ const ChipsInput = forwardRef<HTMLInputElement, ChipsInputProps>((props, ref) =>
   const { formatMessage } = useIntl();
   const [draft, setDraft] = useState('');
   const chips = Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-  const errorMessage = error ? formatMessage(error) : undefined;
+  const translate = (message?: MessageDescriptor | string) => {
+    if (!message) return undefined;
+    if (typeof message === 'string') return message;
+    if (message.id) return formatMessage(message);
+    return message.defaultMessage;
+  };
+  const errorMessage = translate(error);
+  const label = translate(intlLabel) || 'Caracteristicas rapidas';
 
   const update = (next: string[]) => {
     onChange({ target: { name, type: attribute.type, value: next } });
@@ -33,7 +40,7 @@ const ChipsInput = forwardRef<HTMLInputElement, ChipsInputProps>((props, ref) =>
 
   return (
     <Field.Root name={name} error={errorMessage} hint={hint} required={required}>
-      <Field.Label>{formatMessage(intlLabel)}</Field.Label>
+      <Field.Label>{label}</Field.Label>
       <Box padding={2} background="neutral0" borderColor={errorMessage ? 'danger600' : 'neutral200'} borderStyle="solid" borderWidth="1px" borderRadius="4px">
         <Flex gap={2} wrap="wrap">
           {chips.map((chip, index) => (
