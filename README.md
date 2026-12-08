@@ -1,4 +1,4 @@
-# Aurea Bienes Raices
+# Markenses Compras y Ventas
 
 Sitio inmobiliario tipo catalogo para venta de casas, terrenos, apartamentos y espacios comerciales. Incluye un frontend React/Vite y un CMS Strapi para administrar propiedades, precios, superficies, disponibilidad, caracteristicas y galerias.
 
@@ -49,7 +49,7 @@ npm run dev
 
 ```env
 VITE_STRAPI_URL=http://localhost:1337
-VITE_WHATSAPP_NUMBER=5215555555555
+VITE_WHATSAPP_NUMBER=50258998797
 ```
 
 `VITE_WHATSAPP_NUMBER` debe escribirse con codigo de pais, sin `+`, espacios ni guiones. Los permisos publicos de lectura para propiedades se configuran automaticamente al iniciar Strapi.

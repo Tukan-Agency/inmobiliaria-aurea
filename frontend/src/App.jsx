@@ -4,10 +4,10 @@ import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, Heart, LandPlot, M
 import { getProperties } from './api'
 import './App.css'
 
-const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
+const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
 
 function Logo() {
-  return <Link className="logo" to="/"><span>A</span><strong>AUREA</strong><small>BIENES RAICES</small></Link>
+  return <Link className="logo" to="/" aria-label="Markenses, inicio"><img src="/markenses-icon.png" alt="" /><span><strong><b>Mark</b>enses</strong><small>Compras y ventas</small></span></Link>
 }
 
 function Header({ dark = false }) {
@@ -36,7 +36,7 @@ function PropertyCard({ property, index }) {
         <span className="view-property">Ver propiedad <ArrowRight size={16} /></span>
       </div>
       <div className="card-body">
-        <div className="card-topline"><span>{property.category}</span><span>{property.area.toLocaleString('es-MX')} m2</span></div>
+        <div className="card-topline"><span>{property.category}</span><span>{property.area.toLocaleString('es-GT')} m2</span></div>
         <h3>{property.title}</h3>
         <p className="location"><MapPin size={15} /> {property.location}</p>
         <div className="card-footer">
@@ -106,7 +106,7 @@ function PropertyDetail({ properties }) {
   const property = properties.find((item) => item.slug === slug)
   const [activeImage, setActiveImage] = useState(0)
   if (!property) return <div className="not-found"><Logo /><h1>Propiedad no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
-  const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '5215555555555'
+  const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797'
   const message = encodeURIComponent(`Hola, me interesa la propiedad ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
   return <div className="detail-page">
     <Header />
@@ -122,7 +122,7 @@ function PropertyDetail({ properties }) {
           <h1>{property.title}</h1>
           <p className="detail-location"><MapPin size={18} /> {property.address || property.location}</p>
           <div className="specs">
-            <div><LandPlot /><strong>{property.area.toLocaleString('es-MX')} m2</strong><span>Superficie</span></div>
+            <div><LandPlot /><strong>{property.area.toLocaleString('es-GT')} m2</strong><span>Superficie</span></div>
             {property.bedrooms > 0 && <div><BedDouble /><strong>{property.bedrooms}</strong><span>Recamaras</span></div>}
             {property.bathrooms > 0 && <div><Bath /><strong>{property.bathrooms}</strong><span>Banos</span></div>}
             {property.parkingSpaces > 0 && <div><SquareParking /><strong>{property.parkingSpaces}</strong><span>Estacionamientos</span></div>}
@@ -130,7 +130,7 @@ function PropertyDetail({ properties }) {
           <section className="description"><h2>Sobre esta propiedad</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
         </article>
-        <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>MXN</span><hr /><p>¿Te interesa esta propiedad?</p><small>Habla con un asesor y agenda una visita personalizada.</small><a href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
+        <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta propiedad?</p><small>Habla con un asesor y agenda una visita personalizada.</small><a href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
       </div>
     </div>
     <Footer />
@@ -138,7 +138,7 @@ function PropertyDetail({ properties }) {
 }
 
 function Footer() {
-  return <footer id="contacto"><Logo /><div><p>Propiedades excepcionales.<br />Decisiones bien acompanadas.</p><a href="mailto:hola@aurea.mx">hola@aurea.mx</a><a href="tel:+525555555555">+52 55 5555 5555</a></div><div className="footer-bottom"><span>© 2026 Aurea Bienes Raices</span><span>Mexico</span></div></footer>
+  return <footer id="contacto"><Logo /><div><p>Propiedades excepcionales.<br />Decisiones bien acompanadas.</p><a href="https://wa.me/50258998797" target="_blank" rel="noreferrer">WhatsApp: +502 5899 8797</a></div><div className="footer-bottom"><span>© 2026 Markenses Compras y Ventas</span><span>San Marcos, Guatemala</span></div></footer>
 }
 
 function ScrollManager() {

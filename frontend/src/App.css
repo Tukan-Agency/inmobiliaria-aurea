@@ -43,3 +43,109 @@ footer { background:#111814; color:white; padding:75px 6vw 30px; display:grid; g
   .detail-wrap { padding:25px 20px 80px; }.gallery { grid-template-columns:1fr; }.gallery-main { height:115vw;max-height:570px; }.thumbnails { display:flex;overflow:auto; }.thumbnails button { min-width:80px;height:65px; }.detail-grid { grid-template-columns:1fr;gap:60px;margin-top:55px; }.detail-grid article > h1 { font-size:55px; }.specs { display:grid;grid-template-columns:1fr 1fr;gap:25px 0; }.specs div { border-right:0;padding:0; }.inquiry-card { position:static; }.amenities > div { grid-template-columns:1fr; }.not-found h1 { font-size:40px;text-align:center; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } *,*:before,*:after { animation-duration:.01ms!important;transition-duration:.01ms!important; } }
+
+/* Markenses visual identity and readability pass */
+:root { --ink:#111310; --cream:#f7f7f4; --sage:#b6ef00; --lime:#b6ef00; --line:#d9dbd4; --serif:'Manrope',sans-serif; }
+body { font-size:16px; line-height:1.6; }
+.header { height:96px; }
+.logo { display:flex; align-items:center; gap:11px; letter-spacing:0; min-width:max-content; }
+.logo > img { width:38px; height:38px; object-fit:contain; }
+.logo > span { display:flex; flex-direction:column; }
+.logo strong { font-size:20px; line-height:1; font-weight:800; letter-spacing:-.055em; }
+.logo strong b { color:var(--lime); font-weight:800; }
+.logo small { margin-top:4px; font-size:9px; line-height:1; font-weight:500; letter-spacing:.06em; }
+.header:not(.header-dark) .logo { color:#fff; background:var(--ink); padding:10px 14px 10px 10px; }
+.nav { gap:38px; font-size:13px; font-weight:600; }
+.nav-cta { border-color:var(--lime); background:var(--lime); color:var(--ink); font-weight:700; }
+.eyebrow { color:var(--lime); font-size:12px; line-height:1.4; font-weight:800; letter-spacing:.22em; }
+.dark-text { color:#596057; }
+.hero-content { max-width:920px; }
+.hero-content h1 { font-size:clamp(56px,6.8vw,104px); line-height:.96; font-weight:700; letter-spacing:-.055em; }
+.hero-content h1 em,.intro h2 em,.manifesto h2 em { color:var(--lime); font-style:normal; font-weight:700; }
+.hero-copy { max-width:570px; font-size:17px; line-height:1.75; color:rgba(255,255,255,.86); }
+.hero-link,.manifesto-copy a { font-size:13px; font-weight:700; border-color:var(--lime); }
+.intro { padding-top:140px; padding-bottom:140px; grid-template-columns:minmax(190px,.55fr) minmax(0,2fr); gap:50px; }
+.intro h2,.section-heading h2,.manifesto h2 { font-weight:700; line-height:1.1; letter-spacing:-.045em; }
+.intro > div > p { max-width:600px; font-size:16px; color:#596057; }
+.catalog { padding-bottom:140px; }
+.section-heading h2 { font-size:clamp(42px,4vw,62px); }
+.section-heading > span,.categories button,.filter-toggle { font-size:12px; font-weight:700; }
+.categories button.active { border-color:var(--lime); border-width:3px; }
+.filters label { font-size:13px; background:#fff; }
+.status { background:var(--lime); color:var(--ink); font-size:10px; font-weight:800; }
+.view-property { background:rgba(17,19,16,.94); border-bottom:4px solid var(--lime); font-size:12px; font-weight:700; }
+.card-topline { font-size:10px; font-weight:700; }
+.card-body h3 { font-size:30px; font-weight:700; letter-spacing:-.04em; }
+.location,.card-footer span { font-size:13px; }
+.card-footer strong { font-size:21px; font-weight:800; }
+.manifesto { background:var(--ink); }
+.manifesto-copy > p:not(.eyebrow) { font-size:16px; color:#c4cac3; }
+footer { background:#0d0f0d; }
+.detail-grid article > h1 { font-weight:700; letter-spacing:-.05em; line-height:1; }
+.description h2,.amenities h2 { font-size:30px; font-weight:700; letter-spacing:-.04em; }
+.description p { font-size:16px; }
+.amenities span { font-size:13px; }
+.inquiry-card { background:var(--ink); border-top:5px solid var(--lime); }
+.inquiry-card h2 { font-weight:800; }
+.inquiry-card a { background:var(--lime); font-weight:800; }
+
+@media (max-width:1100px) {
+  .header { padding-inline:32px; }
+  .nav { gap:20px; }
+  .nav-cta { padding:12px 14px; gap:10px; }
+  .hero-content { left:7vw; right:7vw; }
+  .intro { padding:110px 6vw; grid-template-columns:1fr; gap:22px; }
+  .intro > div > p { margin-left:0; }
+  .catalog { padding-inline:4vw; }
+  .detail-grid { gap:5vw; grid-template-columns:minmax(0,1fr) 340px; }
+  .specs { display:grid; grid-template-columns:1fr 1fr; gap:24px 0; }
+  .specs div { border:0; padding:0; }
+}
+
+@media (max-width:800px) {
+  body { font-size:15px; }
+  .header { height:78px; padding-inline:20px; }
+  .header:not(.header-dark) .logo { padding:8px 11px 8px 8px; }
+  .logo > img { width:32px; height:32px; }
+  .logo strong { font-size:17px; }
+  .logo small { font-size:8px; }
+  .nav { gap:28px; font-size:18px; }
+  .nav .nav-cta { color:var(--ink); background:var(--lime); }
+  .hero-section { height:max(680px,100svh); }
+  .hero-content { left:24px; right:24px; top:48%; }
+  .hero-content h1 { font-size:clamp(48px,13vw,70px); line-height:1; }
+  .hero-copy { font-size:15px; line-height:1.65; margin:28px 0; }
+  .intro { padding:90px 24px; }
+  .intro h2 { font-size:clamp(38px,10vw,48px); }
+  .intro > div > p { font-size:15px; line-height:1.75; }
+  .section-heading h2 { font-size:40px; }
+  .catalog-tools { align-items:flex-start; }
+  .categories { padding-bottom:7px; }
+  .property-grid { gap:55px; }
+  .card-body h3 { font-size:27px; }
+  .manifesto-image { min-height:360px; }
+  .manifesto-copy { padding:75px 25px; }
+  .manifesto-copy h2 { font-size:43px; }
+  .detail-grid article > h1 { font-size:48px; }
+}
+
+@media (max-width:480px) {
+  .hero-content h1 { font-size:46px; }
+  .hero-content .eyebrow { margin-bottom:18px; }
+  .hero-copy { max-width:92%; }
+  .intro,.catalog { padding-left:18px; padding-right:18px; }
+  .catalog-tools { flex-direction:column; gap:12px; }
+  .filter-toggle { align-self:flex-end; }
+  .filters.open { height:132px; }
+  .card-image { height:118vw; }
+  .card-footer { gap:12px; flex-wrap:wrap; }
+  .card-footer strong { width:100%; }
+  .manifesto-copy { padding:65px 20px; }
+  .manifesto-copy h2 { font-size:38px; }
+  footer { padding-inline:20px; }
+  .footer-bottom { flex-direction:column; gap:10px; }
+  .detail-wrap { padding-inline:16px; }
+  .detail-grid article > h1 { font-size:43px; }
+  .specs { grid-template-columns:1fr; }
+  .inquiry-card { padding:28px 24px; }
+}

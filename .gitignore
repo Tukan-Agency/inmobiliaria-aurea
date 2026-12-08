@@ -8,6 +8,7 @@ dist/
 build/
 backend/.strapi/
 backend/.strapi-updater.json
+backend/types/
 backend/public/uploads/*
 !backend/public/uploads/.gitkeep
 backend/database/*.db
