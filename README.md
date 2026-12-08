@@ -8,6 +8,7 @@ Sitio de compra y venta con enfasis inmobiliario para casas, terrenos, apartamen
 - Categorias, busqueda y filtro por precio
 - Ficha individual con galeria y datos generales para cada publicacion
 - Consulta por WhatsApp con la propiedad y el precio precargados
+- Ficha PDF descargable con identidad Markenses, galeria y enlaces a WhatsApp
 - Animaciones de entrada y desplazamiento suave
 - Panel de administracion Strapi
 - Nueve publicaciones iniciales creadas y publicadas desde Strapi

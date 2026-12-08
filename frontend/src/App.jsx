@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Gauge, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, SquareParking, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, FileDown, Gauge, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, SquareParking, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { defaultSiteSettings, getProperties, getSiteSettings } from './api'
 import './App.css'
 
@@ -209,11 +209,25 @@ function Home({ properties }) {
 
 function PropertyDetail({ properties }) {
   const { slug } = useParams()
-  const { whatsappNumber } = useSiteSettings()
+  const settings = useSiteSettings()
+  const { whatsappNumber } = settings
   const property = properties.find((item) => item.slug === slug)
   const [activeImage, setActiveImage] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [pdfLoading, setPdfLoading] = useState(false)
   if (!property) return <div className="not-found"><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
+  const handlePdfDownload = async () => {
+    setPdfLoading(true)
+    try {
+      const { downloadPropertyPdf } = await import('./propertyPdf')
+      await downloadPropertyPdf(property, settings)
+    } catch (error) {
+      console.error(error)
+      window.alert('No fue posible generar el PDF. Intenta nuevamente en unos segundos.')
+    } finally {
+      setPdfLoading(false)
+    }
+  }
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
   return <div className="detail-page">
     <Seo title={property.title} description={property.description} image={property.images[0]} type="product" />
@@ -241,8 +255,9 @@ function PropertyDetail({ properties }) {
           <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
         </article>
-        <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
+        <aside className="inquiry-card"><span className="inquiry-category">{property.category} · {property.status}</span><h3>{property.title}</h3><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
       </div>
+      <button className="pdf-download" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown /><span><strong>{pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</strong><small>Informacion, precio, caracteristicas y galeria completa</small></span><ArrowRight /></button>
     </div>
     {lightboxOpen && <Lightbox images={property.images} active={activeImage} onChange={setActiveImage} onClose={() => setLightboxOpen(false)} title={property.title} />}
     <Footer />
