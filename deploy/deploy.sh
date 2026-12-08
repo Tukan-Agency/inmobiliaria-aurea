@@ -12,15 +12,10 @@ cd "$APP_DIR"
 
 # Valores persistentes del servidor (puerto / interfaz). Se conservan entre despliegues.
 PREV_TAG="$(grep -E '^IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 || true)"
-BACKEND_PORT="$(grep -E '^BACKEND_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 1337)"
-BACKEND_BIND="$(grep -E '^BACKEND_BIND=' .env 2>/dev/null | cut -d= -f2 || echo 127.0.0.1)"
-BACKEND_PORT="${BACKEND_PORT:-1337}"
-BACKEND_BIND="${BACKEND_BIND:-127.0.0.1}"
 
 write_env() {
   umask 077
-  printf 'REGISTRY_IMAGE=%s\nIMAGE_TAG=%s\nBACKEND_PORT=%s\nBACKEND_BIND=%s\n' \
-    "$REGISTRY_IMAGE" "$1" "$BACKEND_PORT" "$BACKEND_BIND" > .env
+  printf 'REGISTRY_IMAGE=%s\nIMAGE_TAG=%s\n' "$REGISTRY_IMAGE" "$1" > .env
 }
 
 # Login efímero al registro: el token caduca al terminar el job de Actions
@@ -44,7 +39,7 @@ wait_healthy() {
 }
 
 if wait_healthy; then
-  echo "OK: backend desplegado $NEW_TAG en $BACKEND_BIND:$BACKEND_PORT"
+  echo "OK: backend desplegado $NEW_TAG (127.0.0.1:1337)"
   docker image prune -af --filter "until=168h" >/dev/null || true
   exit 0
 fi

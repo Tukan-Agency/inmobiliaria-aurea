@@ -128,8 +128,28 @@ jobs:
           # --delete limpia archivos viejos, pero respeta los de aaPanel / SSL
           rsync -az --delete \
             --exclude '.user.ini' --exclude '.htaccess' --exclude '.well-known/' \
+            --exclude '404.html' --exclude '502.html' \
             dist/ "prod:$FRONTEND_DIR/"
           ssh prod "chown -R www:www $FRONTEND_DIR 2>/dev/null || true"
+
+      - name: Nginx - regla SPA del frontend (versionada en deploy/nginx)
+        run: |
+          EXT=/www/server/panel/vhost/nginx/extension/markenses.com.gt
+          ssh prod "mkdir -p $EXT"
+          scp deploy/nginx/markenses-frontend-spa.conf "prod:$EXT/spa.conf"
+          # Acceso temporal por IP ya no se usa: se retira (idempotente)
+          ssh prod "rm -f /www/server/panel/vhost/nginx/markenses-frontend.conf; \
+            ufw delete allow 8090/tcp >/dev/null 2>&1 || true; \
+            ufw delete allow 1337/tcp >/dev/null 2>&1 || true; \
+            if /www/server/nginx/sbin/nginx -t; then /www/server/nginx/sbin/nginx -s reload; \
+            else rm -f $EXT/spa.conf; /www/server/nginx/sbin/nginx -s reload; exit 1; fi"
+
+      - name: Verificar producción
+        run: |
+          curl -fsS -o /dev/null https://api.markenses.com.gt/_health
+          curl -fsS -o /dev/null https://markenses.com.gt/
+          curl -fsS -o /dev/null https://markenses.com.gt/ruta-de-prueba-spa
+          echo "Producción OK"
 
       - name: Limpiar llave
         if: always()

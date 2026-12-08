@@ -4,17 +4,9 @@
 # - Crea /www/wwwroot/markenses/{backend,frontend} con permisos restringidos
 # - Genera backend.env con secretos aleatorios NUEVOS (nunca salen del servidor)
 # - Programa el backup diario
-# Uso:
-#   PUBLIC_API_URL=https://api.dominio.com \
-#   FRONTEND_ORIGINS=https://dominio.com,https://www.dominio.com \
-#   BACKEND_PORT=1337 BACKEND_BIND=127.0.0.1 bash server-setup.sh
+# Uso: bash server-setup.sh
+# Las URLs públicas (PUBLIC_URL, CORS_ORIGINS) se versionan en docker-compose.yml.
 set -euo pipefail
-
-: "${PUBLIC_API_URL:?Define PUBLIC_API_URL}"
-: "${FRONTEND_ORIGINS:?Define FRONTEND_ORIGINS}"
-BACKEND_PORT="${BACKEND_PORT:-1337}"
-BACKEND_BIND="${BACKEND_BIND:-127.0.0.1}"
-IS_PROXIED="${IS_PROXIED:-true}"
 
 ROOT=/www/wwwroot/markenses
 APP_DIR=$ROOT/backend
@@ -36,9 +28,6 @@ if [ ! -f "$APP_DIR/backend.env" ]; then
   cat > "$APP_DIR/backend.env" <<EOF
 HOST=0.0.0.0
 PORT=1337
-PUBLIC_URL=$PUBLIC_API_URL
-IS_PROXIED=$IS_PROXIED
-CORS_ORIGINS=$FRONTEND_ORIGINS
 APP_KEYS=$(rnd),$(rnd),$(rnd),$(rnd)
 API_TOKEN_SALT=$(rnd)
 ADMIN_JWT_SECRET=$(rnd)
@@ -52,12 +41,6 @@ EOF
   echo "backend.env generado con secretos nuevos."
 else
   echo "backend.env ya existe: no se toca."
-fi
-
-# Puerto/interfaz persistentes (deploy.sh los conserva)
-if [ ! -f "$APP_DIR/.env" ]; then
-  umask 077
-  printf 'BACKEND_PORT=%s\nBACKEND_BIND=%s\n' "$BACKEND_PORT" "$BACKEND_BIND" > "$APP_DIR/.env"
 fi
 
 # Backup diario a las 03:30

@@ -15,11 +15,16 @@ services:
       NODE_ENV: production
       DATABASE_CLIENT: sqlite
       DATABASE_FILENAME: data/data.db
+      # URLs públicas (no son secretas; se versionan aquí y tienen prioridad sobre backend.env)
+      PUBLIC_URL: https://api.markenses.com.gt
+      IS_PROXIED: "true"
+      CORS_ORIGINS: https://markenses.com.gt,https://www.markenses.com.gt
     volumes:
       - ./data:/app/data              # base de datos SQLite (persistente)
       - ./uploads:/app/public/uploads # imágenes subidas desde Strapi (persistente)
     ports:
-      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-1337}:1337"
+      # Solo localhost: el acceso público es por Nginx (aaPanel) en https://api.markenses.com.gt
+      - "127.0.0.1:1337:1337"
     security_opt:
       - no-new-privileges:true
     logging:

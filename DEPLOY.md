@@ -65,17 +65,20 @@ git push main
 |---|---|---|
 | `/www/wwwroot/markenses/frontend/` | **Solo** el build estático de Vite | Actions (rsync) |
 | `/www/wwwroot/markenses/backend/docker-compose.yml`, `deploy.sh`, `backup.sh` | Orquestación | Actions |
-| `/www/wwwroot/markenses/backend/.env` | `IMAGE_TAG`, `BACKEND_PORT`, `BACKEND_BIND` | `deploy.sh` |
+| `/www/wwwroot/markenses/backend/.env` | `REGISTRY_IMAGE`, `IMAGE_TAG` | `deploy.sh` |
 | `/www/wwwroot/markenses/backend/backend.env` | **Secretos de Strapi** (chmod 600, root) | Generado una vez en el servidor |
 | `/www/wwwroot/markenses/backend/data/data.db` | Base de datos SQLite | Strapi |
 | `/www/wwwroot/markenses/backend/uploads/` | Imágenes subidas en Strapi | Strapi |
 | `/root/backups/markenses/` | Respaldos (fuera del webroot) | `backup.sh` |
-| `/www/server/panel/vhost/nginx/markenses-frontend.conf` | Nginx que sirve el frontend | Configuración inicial |
+| `/www/server/panel/vhost/nginx/extension/markenses.com.gt/spa.conf` | Regla SPA (copia de `deploy/nginx/markenses-frontend-spa.conf`) | Actions |
+| Sitios aaPanel `markenses.com.gt` y `api.markenses.com.gt` | Vhost, SSL Let's Encrypt, proxy inverso a `127.0.0.1:1337` | aaPanel (UI) |
 
-URLs actuales (sin dominio todavía):
+URLs de producción:
 
-- Frontend: `http://213.136.83.169:8090`
-- Backend / API: `http://213.136.83.169:1337` — panel: `http://213.136.83.169:1337/admin`
+- Frontend: **https://markenses.com.gt**
+- Backend / API: **https://api.markenses.com.gt** — panel: **https://api.markenses.com.gt/admin**
+
+Las URLs de Strapi (`PUBLIC_URL`, `IS_PROXIED`, `CORS_ORIGINS`) están versionadas en `deploy/docker-compose.yml` y la del frontend en la Variable de GitHub `VITE_STRAPI_URL`. Strapi solo escucha en `127.0.0.1:1337`; no hay puertos públicos extra.
 
 ---
 
@@ -91,7 +94,7 @@ URLs actuales (sin dominio todavía):
 
 - SSH solo con llave. La imagen Docker no contiene secretos (`.dockerignore`).
 - Strapi corre como usuario no-root (uid 1000) con `no-new-privileges`.
-- CORS de Strapi limitado al origen del frontend (`CORS_ORIGINS` en `backend.env`).
+- CORS de Strapi limitado al origen del frontend (`CORS_ORIGINS` en `deploy/docker-compose.yml`).
 - Toda contraseña compartida por chat/correo se considera comprometida y se cambia.
 
 ---
@@ -144,14 +147,19 @@ Se copió la base local (`backend/.tmp/data.db`, copia consistente con la API de
 
 ---
 
-## 8. Pasar a dominio + HTTPS (cuando exista dominio)
+## 8. Dominios y Nginx (aaPanel)
 
-1. aaPanel → Website → Add site `dominio.com` con raíz `/www/wwwroot/markenses/frontend` (sin PHP). Añadir regla SPA: `location / { try_files $uri $uri/ /index.html; }`. Activar SSL (Let's Encrypt).
-2. aaPanel → site `api.dominio.com` → Reverse proxy a `http://127.0.0.1:1337`. Activar SSL. `client_max_body_size 50m`.
-3. En el servidor, `backend.env`: `PUBLIC_URL=https://api.dominio.com`, `IS_PROXIED=true`, `CORS_ORIGINS=https://dominio.com,https://www.dominio.com`. En `.env`: `BACKEND_BIND=127.0.0.1`.
-4. GitHub Variable `VITE_STRAPI_URL=https://api.dominio.com`.
-5. Cerrar puertos públicos: `ufw delete allow 1337/tcp`, `ufw delete allow 8090/tcp` y borrar `markenses-frontend.conf`.
-6. Commit vacío o cualquier cambio + push para recompilar el frontend con la nueva URL.
+Configurado: `markenses.com.gt` (raíz `/www/wwwroot/markenses/frontend`) y `api.markenses.com.gt` (proxy inverso a `http://localhost:1337`), ambos con SSL Let's Encrypt gestionado por aaPanel (renovación automática).
+
+Para cambiar de dominio en el futuro:
+1. Crear los sitios y el SSL en aaPanel (UI).
+2. En local: actualizar `PUBLIC_URL` / `CORS_ORIGINS` en `deploy/docker-compose.yml`, la ruta `extension/<dominio>` y las URLs de "Verificar producción" en `.github/workflows/deploy.yml`.
+3. GitHub Variable `VITE_STRAPI_URL=https://api.<dominio>`.
+4. Commit + push.
+
+Recomendado en aaPanel → sitio `api.markenses.com.gt` → Reverse proxy → configuración: añadir
+`proxy_set_header X-Forwarded-Proto $scheme;` y cambiar `proxy_set_header Host localhost;` por `proxy_set_header Host $host;`
+(así Strapi marca las cookies del panel como `Secure`).
 
 ---
 
