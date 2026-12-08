@@ -54,6 +54,7 @@ body { font-size:16px; line-height:1.6; }
 .logo strong { font-size:20px; line-height:1; font-weight:800; letter-spacing:-.055em; }
 .logo strong b { color:var(--lime); font-weight:800; }
 .logo small { margin-top:4px; font-size:9px; line-height:1; font-weight:500; letter-spacing:.06em; }
+.logo.uploaded > img { width:auto; max-width:180px; height:50px; object-fit:contain; }
 .header:not(.header-dark) .logo { color:#fff; background:var(--ink); padding:10px 14px 10px 10px; }
 .nav { gap:38px; font-size:13px; font-weight:600; }
 .nav-cta { border-color:var(--lime); background:var(--lime); color:var(--ink); font-weight:700; }
@@ -107,6 +108,7 @@ footer { background:#0d0f0d; }
   .header { height:78px; padding-inline:20px; }
   .header:not(.header-dark) .logo { padding:8px 11px 8px 8px; }
   .logo > img { width:32px; height:32px; }
+  .logo.uploaded > img { width:auto; max-width:145px; height:42px; }
   .logo strong { font-size:17px; }
   .logo small { font-size:8px; }
   .menu-button { position:relative; z-index:30; }

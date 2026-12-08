@@ -2,6 +2,22 @@ import { demoProperties } from './data'
 
 const API_URL = import.meta.env.VITE_STRAPI_URL || 'http://localhost:1337'
 
+export const defaultSiteSettings = {
+  siteName: 'Markenses',
+  tagline: 'Compras y ventas',
+  location: 'San Marcos, Guatemala',
+  whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797',
+  seoTitle: 'Markenses | Compras y ventas',
+  seoDescription: 'Casas, terrenos, vehiculos y articulos seleccionados en Guatemala.',
+  seoKeywords: 'casas, terrenos, lotes, vehiculos, compra y venta, San Marcos, Guatemala',
+  siteUrl: '',
+  googleSiteVerification: '',
+  allowSearchIndexing: true,
+  logo: null,
+  favicon: '/favicon.svg',
+  socialImage: null,
+}
+
 const imageUrl = (image) => {
   const url = image?.url || image?.formats?.large?.url
   if (!url) return null
@@ -28,5 +44,24 @@ export async function getProperties() {
     return payload.data?.length ? payload.data.map(normalize) : demoProperties
   } catch {
     return demoProperties
+  }
+}
+
+export async function getSiteSettings() {
+  try {
+    const response = await fetch(`${API_URL}/api/site-setting?populate=logo,favicon,socialImage`)
+    if (!response.ok) throw new Error('Configuracion no disponible')
+    const payload = await response.json()
+    if (!payload.data) return defaultSiteSettings
+    const data = payload.data.attributes || payload.data
+    return {
+      ...defaultSiteSettings,
+      ...data,
+      logo: imageUrl(data.logo?.data || data.logo),
+      favicon: imageUrl(data.favicon?.data || data.favicon) || defaultSiteSettings.favicon,
+      socialImage: imageUrl(data.socialImage?.data || data.socialImage),
+    }
+  } catch {
+    return defaultSiteSettings
   }
 }

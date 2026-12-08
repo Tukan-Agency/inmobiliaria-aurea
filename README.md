@@ -75,6 +75,25 @@ Ejemplo para el campo `amenities`:
 
 Las entradas deben publicarse desde Strapi para aparecer en la API.
 
+## Marca y SEO desde Strapi
+
+En el panel abre **Content Manager > Configuracion del sitio**. Este apartado unico permite cambiar sin editar codigo:
+
+- Nombre comercial, eslogan y ubicacion
+- Numero de WhatsApp con codigo de pais
+- Logo del navbar y footer
+- Favicon del navegador
+- Titulo y descripcion SEO general
+- Palabras clave separadas por comas
+- URL publica o dominio canonico
+- Imagen para compartir en redes sociales
+- Codigo de verificacion de Google Search Console
+- Permiso para indexar o desactivar temporalmente la indexacion
+
+Guarda y pulsa **Publish** para que los cambios lleguen al sitio. Si no existe una configuracion publicada, el frontend utiliza la identidad Markenses incluida en el proyecto.
+
+Las fichas generan automaticamente su titulo, descripcion e imagen para buscadores y redes sociales usando la informacion de cada publicacion. Para posicionamiento real tambien se debe registrar el dominio en Google Search Console, enviar un sitemap y publicar contenido original de forma constante.
+
 ## Produccion
 
 ```bash

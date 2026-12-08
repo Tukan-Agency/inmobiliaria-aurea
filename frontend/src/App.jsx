@@ -1,13 +1,70 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Bath, BedDouble, CalendarDays, CarFront, ChevronDown, ChevronLeft, ChevronRight, Gauge, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, RotateCcw, Search, SlidersHorizontal, SquareParking, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { getProperties } from './api'
+import { defaultSiteSettings, getProperties, getSiteSettings } from './api'
 import './App.css'
 
 const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
+const SiteSettingsContext = createContext(defaultSiteSettings)
+
+const useSiteSettings = () => useContext(SiteSettingsContext)
+
+function Seo({ title, description, image, type = 'website' }) {
+  const settings = useSiteSettings()
+  useEffect(() => {
+    const finalTitle = title ? `${title} | ${settings.siteName}` : settings.seoTitle
+    const finalDescription = description || settings.seoDescription
+    const finalImage = image || settings.socialImage
+    const canonicalUrl = settings.siteUrl ? `${settings.siteUrl.replace(/\/$/, '')}${window.location.pathname}` : window.location.href.split('#')[0]
+    const setMeta = (attribute, key, value) => {
+      let element = document.head.querySelector(`meta[${attribute}="${key}"]`)
+      if (!value) {
+        element?.remove()
+        return
+      }
+      if (!element) {
+        element = document.createElement('meta')
+        element.setAttribute(attribute, key)
+        document.head.appendChild(element)
+      }
+      element.setAttribute('content', value)
+    }
+    const setLink = (rel, href) => {
+      if (!href) return
+      let element = document.head.querySelector(`link[rel="${rel}"]`)
+      if (!element) {
+        element = document.createElement('link')
+        element.setAttribute('rel', rel)
+        document.head.appendChild(element)
+      }
+      element.setAttribute('href', href)
+      if (rel === 'icon') element.removeAttribute('type')
+    }
+
+    document.documentElement.lang = 'es'
+    document.title = finalTitle
+    setMeta('name', 'description', finalDescription)
+    setMeta('name', 'keywords', settings.seoKeywords)
+    setMeta('name', 'robots', settings.allowSearchIndexing ? 'index, follow' : 'noindex, nofollow')
+    setMeta('name', 'google-site-verification', settings.googleSiteVerification)
+    setMeta('property', 'og:title', finalTitle)
+    setMeta('property', 'og:description', finalDescription)
+    setMeta('property', 'og:type', type)
+    setMeta('property', 'og:url', canonicalUrl)
+    setMeta('property', 'og:image', finalImage)
+    setMeta('name', 'twitter:card', finalImage ? 'summary_large_image' : 'summary')
+    setMeta('name', 'twitter:title', finalTitle)
+    setMeta('name', 'twitter:description', finalDescription)
+    setMeta('name', 'twitter:image', finalImage)
+    setLink('canonical', canonicalUrl)
+    setLink('icon', settings.favicon)
+  }, [description, image, settings, title, type])
+  return null
+}
 
 function Logo({ onClick }) {
-  return <Link className="logo" to="/" onClick={onClick} aria-label="Markenses, inicio"><img src="/markenses-icon.png" alt="" /><span><strong><b>Mark</b>enses</strong><small>Compras y ventas</small></span></Link>
+  const settings = useSiteSettings()
+  return <Link className={settings.logo ? 'logo uploaded' : 'logo'} to="/" onClick={onClick} aria-label={`${settings.siteName}, inicio`}>{settings.logo ? <img src={settings.logo} alt={settings.siteName} /> : <><img src="/markenses-icon.png" alt="" /><span><strong><b>Mark</b>enses</strong><small>{settings.tagline}</small></span></>}</Link>
 }
 
 function Header({ dark = false }) {
@@ -69,9 +126,9 @@ function Lightbox({ images, active, onChange, onClose, title }) {
 }
 
 function WhatsAppButton() {
-  const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797'
+  const { whatsappNumber } = useSiteSettings()
   const message = encodeURIComponent('Hola, quisiera recibir informacion sobre sus publicaciones en Markenses.')
-  return <a className="whatsapp-float" href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer" aria-label="Consultar por WhatsApp"><MessageCircle /><span>WhatsApp</span></a>
+  return <a className="whatsapp-float" href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer" aria-label="Consultar por WhatsApp"><MessageCircle /><span>WhatsApp</span></a>
 }
 
 function PropertyCard({ property, index }) {
@@ -111,6 +168,7 @@ function Home({ properties }) {
   })
 
   return <>
+    <Seo />
     <section className="hero-section">
       <Header dark />
       <div className="hero-background" />
@@ -151,13 +209,14 @@ function Home({ properties }) {
 
 function PropertyDetail({ properties }) {
   const { slug } = useParams()
+  const { whatsappNumber } = useSiteSettings()
   const property = properties.find((item) => item.slug === slug)
   const [activeImage, setActiveImage] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   if (!property) return <div className="not-found"><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
-  const whatsapp = import.meta.env.VITE_WHATSAPP_NUMBER || '50258998797'
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}, con precio de ${money.format(property.price)}. Quisiera recibir mas informacion. ${window.location.href}`)
   return <div className="detail-page">
+    <Seo title={property.title} description={property.description} image={property.images[0]} type="product" />
     <Header />
     <div className="detail-wrap">
       <Link className="back" to="/#catalogo"><ArrowLeft size={17} /> Volver al catalogo</Link>
@@ -182,7 +241,7 @@ function PropertyDetail({ properties }) {
           <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
         </article>
-        <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsapp}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
+        <aside className="inquiry-card"><p>Precio de venta</p><h2>{money.format(property.price)}</h2><span>GTQ</span><hr /><p>¿Te interesa esta publicacion?</p><small>Habla con un asesor y solicita todos los detalles.</small><a href={`https://wa.me/${whatsappNumber}?text=${message}`} target="_blank" rel="noreferrer">Adquirir o consultar <ArrowRight size={18} /></a><em>Respuesta habitual en menos de 15 minutos</em></aside>
       </div>
     </div>
     {lightboxOpen && <Lightbox images={property.images} active={activeImage} onChange={setActiveImage} onClose={() => setLightboxOpen(false)} title={property.title} />}
@@ -191,7 +250,8 @@ function PropertyDetail({ properties }) {
 }
 
 function Footer() {
-  return <footer id="contacto"><Logo /><div><p>Buenas oportunidades.<br />Decisiones bien acompanadas.</p><a href="https://wa.me/50258998797" target="_blank" rel="noreferrer">WhatsApp: +502 5899 8797</a></div><div className="footer-bottom"><span>© 2026 Markenses Compras y Ventas</span><span>San Marcos, Guatemala</span></div></footer>
+  const settings = useSiteSettings()
+  return <footer id="contacto"><Logo /><div><p>Buenas oportunidades.<br />Decisiones bien acompanadas.</p><a href={`https://wa.me/${settings.whatsappNumber}`} target="_blank" rel="noreferrer">WhatsApp: +{settings.whatsappNumber}</a></div><div className="footer-bottom"><span>© 2026 {settings.siteName} {settings.tagline}</span><span>{settings.location}</span></div></footer>
 }
 
 function ScrollManager() {
@@ -210,7 +270,8 @@ function ScrollManager() {
 
 export default function App() {
   const [properties, setProperties] = useState([])
+  const [settings, setSettings] = useState(defaultSiteSettings)
   useEffect(() => { getProperties().then(setProperties) }, [])
-  if (!properties.length) return <div className="loader"><Logo /><span /></div>
-  return <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>
+  useEffect(() => { getSiteSettings().then(setSettings) }, [])
+  return <SiteSettingsContext.Provider value={settings}>{!properties.length ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /></>}</SiteSettingsContext.Provider>
 }

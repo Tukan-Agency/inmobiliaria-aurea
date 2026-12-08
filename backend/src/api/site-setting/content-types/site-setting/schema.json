@@ -1,0 +1,74 @@
+{
+  "kind": "singleType",
+  "collectionName": "site_settings",
+  "info": {
+    "singularName": "site-setting",
+    "pluralName": "site-settings",
+    "displayName": "Configuracion del sitio",
+    "description": "Identidad visual, contacto y posicionamiento SEO"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "siteName": {
+      "type": "string",
+      "required": true,
+      "default": "Markenses"
+    },
+    "tagline": {
+      "type": "string",
+      "default": "Compras y ventas"
+    },
+    "location": {
+      "type": "string",
+      "default": "San Marcos, Guatemala"
+    },
+    "whatsappNumber": {
+      "type": "string",
+      "default": "50258998797"
+    },
+    "seoTitle": {
+      "type": "string",
+      "required": true,
+      "default": "Markenses | Compras y ventas"
+    },
+    "seoDescription": {
+      "type": "text",
+      "required": true,
+      "default": "Casas, terrenos, vehiculos y articulos seleccionados en Guatemala."
+    },
+    "seoKeywords": {
+      "type": "text"
+    },
+    "siteUrl": {
+      "type": "string"
+    },
+    "googleSiteVerification": {
+      "type": "string"
+    },
+    "allowSearchIndexing": {
+      "type": "boolean",
+      "default": true
+    },
+    "logo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "favicon": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "socialImage": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    }
+  }
+}

@@ -26,6 +26,7 @@ export default {
     const permissions = [
       'api::property.property.find',
       'api::property.property.findOne',
+      'api::site-setting.site-setting.find',
     ];
 
     for (const action of permissions) {
