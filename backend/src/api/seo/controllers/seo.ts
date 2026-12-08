@@ -1,4 +1,12 @@
 import type { Core } from '@strapi/strapi';
+import {
+  propertyImageUrls,
+  renderHomeOg,
+  renderPostCover,
+  renderPostPhoto,
+  renderPropertyOg,
+  type SocialSettings,
+} from '../../../utils/social-images';
 
 const DEFAULT_SITE_URL = 'https://markenses.com.gt';
 
@@ -32,7 +40,16 @@ async function loadSettings(strapi: Core.Strapi) {
   const settings: any = await strapi
     .documents('api::site-setting.site-setting')
     .findFirst({ status: 'published', populate: ['socialImage', 'logo'] } as any);
+  const social: SocialSettings = {
+    siteName: settings?.siteName || 'Markenses',
+    tagline: settings?.tagline || 'Compras y ventas',
+    location: settings?.location || 'San Marcos, Guatemala',
+    whatsappNumber: settings?.whatsappNumber || '50258998797',
+    socialImageUrl: settings?.socialImage?.url || '',
+  };
   return {
+    social,
+    version: settings?.updatedAt ? new Date(settings.updatedAt).getTime() : 0,
     siteName: settings?.siteName || 'Markenses',
     seoTitle: settings?.seoTitle || 'Markenses | Compras y ventas',
     seoDescription: settings?.seoDescription || 'Casas, terrenos, vehiculos y articulos seleccionados en Guatemala.',
@@ -46,12 +63,37 @@ async function publishedProperties(strapi: Core.Strapi, slug?: string) {
   return (await strapi.documents('api::property.property').findMany({
     status: 'published',
     filters: slug ? { slug } : undefined,
-    fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'location', 'updatedAt', 'category'],
-    populate: { images: { fields: ['url', 'alternativeText', 'width', 'height'] } },
+    fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'location', 'address', 'updatedAt', 'category', 'availability', 'externalImages'],
+    populate: { images: { fields: ['url', 'alternativeText', 'width', 'height'] }, specifications: true },
     sort: ['featured:desc', 'updatedAt:desc'],
     limit: slug ? 1 : 5000,
   } as any)) as any[];
 }
+
+// Caché en memoria de las imágenes generadas (la clave cambia cuando se edita la publicación o la configuración)
+const imageCache = new Map<string, Buffer>();
+async function cachedImage(key: string, render: () => Promise<Buffer>) {
+  const hit = imageCache.get(key);
+  if (hit) return hit;
+  const buffer = await render();
+  imageCache.set(key, buffer);
+  if (imageCache.size > 80) imageCache.delete(imageCache.keys().next().value as string);
+  return buffer;
+}
+
+const stamp = (date?: string) => (date ? new Date(date).getTime() : 0);
+
+function sendJpeg(ctx: any, buffer: Buffer, filename?: string) {
+  ctx.set('Cache-Control', 'public, max-age=3600');
+  if (filename) ctx.set('Content-Disposition', `attachment; filename="${filename}"`);
+  ctx.type = 'image/jpeg';
+  ctx.body = buffer;
+}
+
+const fileIndex = (value: unknown) => {
+  const match = /^(\d{1,3})(\.jpg)?$/.exec(String(value ?? ''));
+  return match ? Number(match[1]) : NaN;
+};
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async sitemap(ctx: any) {
@@ -91,7 +133,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const slug = ctx.params?.slug;
     let title = settings.seoTitle;
     let description = settings.seoDescription;
-    let image = settings.socialImage;
+    let image = absolute(strapi, `/api/seo/og-image.jpg?v=${settings.version}`);
     let url = `${settings.siteUrl}/`;
     let type = 'website';
 
@@ -100,9 +142,8 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       if (property) {
         title = `${property.seoTitle || property.title} | ${settings.siteName}`;
         description = property.seoDescription || plainText(property.description) || description;
-        image = absolute(strapi, property.images?.[0]?.url) || image;
+        image = absolute(strapi, `/api/seo/og-image/${encodeURIComponent(property.slug)}.jpg?v=${stamp(property.updatedAt) + settings.version}`);
         url = `${settings.siteUrl}/propiedad/${encodeURIComponent(property.slug)}`;
-        type = 'product';
       }
     }
 
@@ -117,6 +158,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
       `<meta property="og:description" content="${escapeHtml(description)}">`,
       `<meta property="og:url" content="${escapeHtml(url)}">`,
       image ? `<meta property="og:image" content="${escapeHtml(image)}">` : '',
+      image ? `<meta property="og:image:secure_url" content="${escapeHtml(image)}">` : '',
+      image ? '<meta property="og:image:type" content="image/jpeg">' : '',
+      image ? '<meta property="og:image:width" content="1200">' : '',
+      image ? '<meta property="og:image:height" content="630">' : '',
       image ? `<meta property="og:image:alt" content="${escapeHtml(title)}">` : '',
       `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
       `<meta name="twitter:title" content="${escapeHtml(title)}">`,
@@ -127,5 +172,58 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.set('Cache-Control', 'public, max-age=300');
     ctx.type = 'text/html; charset=utf-8';
     ctx.body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${meta.join('')}</head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></body></html>`;
+  },
+
+  // Portada para compartir de la página principal (1200x630)
+  async homeImage(ctx: any) {
+    const settings = await loadSettings(strapi);
+    const [featured] = await publishedProperties(strapi);
+    const key = `home-${settings.version}-${featured?.slug || ''}-${stamp(featured?.updatedAt)}`;
+    sendJpeg(ctx, await cachedImage(key, () => renderHomeOg(strapi, settings.social, featured)));
+  },
+
+  // Portada para compartir de una publicación (1200x630)
+  async propertyImage(ctx: any) {
+    const slug = String(ctx.params?.file || '').replace(/\.jpg$/, '');
+    const [property] = await publishedProperties(strapi, slug);
+    if (!property) return ctx.notFound();
+    const settings = await loadSettings(strapi);
+    const key = `og-${slug}-${stamp(property.updatedAt)}-${settings.version}`;
+    sendJpeg(ctx, await cachedImage(key, () => renderPropertyOg(strapi, property, settings.social)));
+  },
+
+  // Lista de posts disponibles para redes sociales (uno por foto)
+  async posts(ctx: any) {
+    const [property] = await publishedProperties(strapi, ctx.params?.slug);
+    if (!property) return ctx.notFound();
+    const total = Math.max(1, propertyImageUrls(property).length);
+    const version = stamp(property.updatedAt);
+    ctx.set('Cache-Control', 'no-store');
+    ctx.body = {
+      slug: property.slug,
+      title: property.title,
+      items: Array.from({ length: total }, (_value, index) => ({
+        index: index + 1,
+        kind: index === 0 ? 'anuncio' : 'foto',
+        url: `/api/seo/posts/${encodeURIComponent(property.slug)}/${index + 1}.jpg?v=${version}`,
+      })),
+    };
+  },
+
+  // Post cuadrado (1080x1080): 1 = anuncio completo, 2..N = foto con franja de contacto
+  async postImage(ctx: any) {
+    const slug = String(ctx.params?.slug || '');
+    const index = fileIndex(ctx.params?.file);
+    const [property] = await publishedProperties(strapi, slug);
+    if (!property || !Number.isInteger(index) || index < 1) return ctx.notFound();
+    const total = Math.max(1, propertyImageUrls(property).length);
+    if (index > total) return ctx.notFound();
+    const settings = await loadSettings(strapi);
+    const key = `post-${slug}-${index}-${stamp(property.updatedAt)}-${settings.version}`;
+    const buffer = await cachedImage(key, () =>
+      index === 1 ? renderPostCover(strapi, property, settings.social) : renderPostPhoto(strapi, property, settings.social, index - 1),
+    );
+    const download = ctx.query?.download !== undefined;
+    sendJpeg(ctx, buffer, download ? `${slug}-post-${index}.jpg` : undefined);
   },
 });

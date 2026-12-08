@@ -9,7 +9,7 @@ import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { A11y, FreeMode, Keyboard, Navigation, Thumbs } from 'swiper/modules'
 import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, Images, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Search, Share2, SlidersHorizontal, X } from 'lucide-react'
-import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings, plainText } from './api'
+import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings, plainText, shareImageUrl } from './api'
 import { getSpecifications } from './specifications'
 import 'swiper/css'
 import 'swiper/css/free-mode'
@@ -361,7 +361,7 @@ function Home({ properties }) {
   })
 
   return <>
-    <Seo jsonLd={jsonLd} />
+    <Seo jsonLd={jsonLd} image={shareImageUrl()} />
     <section className="hero-section">
       <Header dark />
       <div className="hero-background" />
@@ -526,7 +526,7 @@ function PropertyDetail({ properties }) {
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`
   const hasPrice = displaysPrice(property)
   return <div className="detail-page">
-    <Seo title={property.seoTitle || property.title} description={property.seoDescription || property.description} image={property.images[0]} type="product" jsonLd={jsonLd} />
+    <Seo title={property.seoTitle || property.title} description={property.seoDescription || property.description} image={shareImageUrl(property.slug)} type="website" jsonLd={jsonLd} />
     <Header />
     <div className="detail-wrap">
       <div className="detail-toolbar">

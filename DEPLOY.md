@@ -183,6 +183,13 @@ No quitar ninguno de los dos: sin `::1` nginx marca el upstream como caído y el
 - En Strapi: **Configuración del sitio** (títulos, Analytics GA4, verificación Google/Bing, redes, dirección) y en cada **Publicación** título/descripción SEO opcionales.
 - Tras publicar: registrar el sitio en Google Search Console y enviar `https://markenses.com.gt/sitemap.xml`.
 
+**Imágenes generadas (portadas y posts):** `backend/src/utils/social-images.ts` (sharp + texto en trazos con opentype.js 1.3.4 y Manrope).
+- Portada para compartir 1200×630: `/api/seo/og-image/<slug>.jpg` (y `/api/seo/og-image.jpg` del inicio; si en Configuración del sitio hay "Imagen para compartir", se usa esa).
+- Posts 1080×1080: `/api/seo/posts/<slug>` (lista) y `/api/seo/posts/<slug>/<n>.jpg[?download]`. 1 = anuncio; 2..N = foto + franja de contacto.
+- En Strapi aparecen en el panel lateral **Posts para redes sociales** al editar una publicación (solo publicaciones publicadas).
+- No actualizar `opentype.js` a 2.x: deforma letras como la "O".
+- Facebook guarda en caché la vista previa: tras cambiar una publicación, usar "Volver a extraer" en https://developers.facebook.com/tools/debug/.
+
 ---
 
 ## 9. Checklist para cada cambio (IA o humano)

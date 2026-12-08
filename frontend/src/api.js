@@ -1,5 +1,8 @@
 const API_URL = import.meta.env.VITE_STRAPI_URL || 'http://localhost:1337'
 
+// Portada generada por Strapi (1200x630) para compartir en redes
+export const shareImageUrl = (slug) => `${API_URL.replace(/\/$/, '')}/api/seo/og-image${slug ? `/${encodeURIComponent(slug)}` : ''}.jpg`
+
 export const defaultSiteSettings = {
   siteName: 'Markenses',
   tagline: 'Compras y ventas',

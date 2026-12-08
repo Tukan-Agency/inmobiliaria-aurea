@@ -1,4 +1,5 @@
 import type { StrapiApp } from '@strapi/strapi/admin';
+import { SocialPostsPanel } from './components/SocialPostsPanel';
 
 export default {
   config: {
@@ -20,5 +21,9 @@ export default {
         Input: async () => import('./components/ChipsInput'),
       },
     });
+  },
+  bootstrap(app: StrapiApp) {
+    // Panel para descargar los posts de redes sociales de cada publicación
+    (app.getPlugin('content-manager') as any).apis.addEditViewSidePanel([SocialPostsPanel]);
   },
 };
