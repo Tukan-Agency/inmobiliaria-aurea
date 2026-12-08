@@ -2,14 +2,10 @@
   "collectionName": "components_shared_specifications",
   "info": {
     "displayName": "Caracteristica con icono",
-    "description": "Etiqueta, valor e identificador de Iconify"
+    "description": "Valor visible e identificador de Iconify"
   },
   "options": {},
   "attributes": {
-    "label": {
-      "type": "string",
-      "required": true
-    },
     "value": {
       "type": "string",
       "required": true

@@ -119,6 +119,14 @@
     },
     "externalImages": {
       "type": "json"
+    },
+    "seoTitle": {
+      "type": "string",
+      "maxLength": 70
+    },
+    "seoDescription": {
+      "type": "text",
+      "maxLength": 170
     }
   }
 }

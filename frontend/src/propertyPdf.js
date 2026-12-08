@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf'
+import { getSpecifications } from './specifications'
 
 const lime = [182, 239, 0]
 const ink = [13, 15, 13]
@@ -60,20 +61,6 @@ function addWhatsappButton(doc, url, y, dark = false) {
   if (dark) doc.setTextColor(255, 255, 255)
 }
 
-function getSpecifications(property) {
-  if (property.specifications?.length) {
-    return property.specifications.map((specification) => [specification.label, specification.value])
-  }
-  return [
-    property.area > 0 && ['Superficie', `${Number(property.area).toLocaleString('es-GT')} m2`],
-    property.bedrooms > 0 && ['Recamaras', property.bedrooms],
-    property.bathrooms > 0 && ['Banos', property.bathrooms],
-    property.parkingSpaces > 0 && ['Estacionamientos', property.parkingSpaces],
-    property.year > 0 && ['Modelo', property.year],
-    property.mileage > 0 && ['Kilometraje', `${Number(property.mileage).toLocaleString('es-GT')} km`],
-    property.condition && ['Condicion', property.condition],
-  ].filter(Boolean)
-}
 
 export async function downloadPropertyPdf(property, settings) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
@@ -155,21 +142,20 @@ export async function downloadPropertyPdf(property, settings) {
 
   const specifications = getSpecifications(property)
   let specY = 104
-  specifications.forEach(([label, value], index) => {
+  specifications.forEach(({ value }, index) => {
     const column = index % 3
     const row = Math.floor(index / 3)
     const x = 18 + column * 58
     const y = specY + row * 23
     doc.setFillColor(246, 247, 243)
     doc.roundedRect(x, y, 54, 18, 1.5, 1.5, 'F')
-    doc.setTextColor(...muted)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(6.5)
-    doc.text(String(label).toUpperCase(), x + 4, y + 6)
+    doc.setFillColor(...lime)
+    doc.rect(x, y, 1.6, 18, 'F')
     doc.setTextColor(...ink)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(10)
-    doc.text(String(value), x + 4, y + 13)
+    const lines = doc.splitTextToSize(String(value), 46).slice(0, 2)
+    doc.text(lines, x + 5, lines.length > 1 ? y + 7.5 : y + 10.5)
   })
   const specRows = Math.ceil(specifications.length / 3)
   let contentY = specY + specRows * 23 + 7

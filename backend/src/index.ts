@@ -23,8 +23,10 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
     address: { label: 'Dirección' },
     featured: { label: 'Publicacion destacada' },
     amenities: { label: 'Características rápidas', description: 'Escribe una característica y presiona Enter' },
-    specifications: { label: 'Datos principales con icono', description: 'Agrega nombre, valor e identificador de Iconify' },
-    images: { label: 'Galería de imágenes', description: 'Carga y ordena las fotografías de la publicación' },
+    specifications: { label: 'Datos principales con icono', description: 'Agrega el valor visible y el identificador de Iconify' },
+    images: { label: 'Galería de imágenes', description: 'Carga y ordena las fotografías. Se optimizan automáticamente al subirlas' },
+    seoTitle: { label: 'Título SEO (opcional)', description: 'Máx. 60-70 caracteres. Si se deja vacío se usa el título', placeholder: 'Ej. Lotes en venta en San Pablo, San Marcos' },
+    seoDescription: { label: 'Descripción SEO (opcional)', description: 'Máx. 150-160 caracteres. Aparece en Google y al compartir en WhatsApp/Facebook' },
     externalImages: { label: 'Imagenes externas internas', visible: false },
   },
   'api::site-setting.site-setting': {
@@ -32,12 +34,19 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
     tagline: { label: 'Eslogan' },
     location: { label: 'Ubicación de la empresa' },
     whatsappNumber: { label: 'Número de WhatsApp', description: 'Con código de país, sin espacios ni símbolos' },
-    seoTitle: { label: 'Título SEO' },
-    seoDescription: { label: 'Descripción SEO' },
-    seoKeywords: { label: 'Palabras clave SEO' },
-    siteUrl: { label: 'Dominio publico del sitio' },
-    googleSiteVerification: { label: 'Verificacion de Google Search Console' },
-    allowSearchIndexing: { label: 'Permitir indexación en buscadores' },
+    seoTitle: { label: 'Título SEO de la página principal', description: 'Máx. 60-70 caracteres. Ej. Markenses | Casas y terrenos en San Marcos' },
+    seoDescription: { label: 'Descripción SEO', description: 'Máx. 150-160 caracteres. Resume qué ofreces y dónde' },
+    seoKeywords: { label: 'Palabras clave SEO', description: 'Separadas por comas' },
+    siteUrl: { label: 'Dominio público del sitio', description: 'Con https y sin barra final: https://markenses.com.gt. Se usa en el sitemap y en las URLs canónicas' },
+    googleSiteVerification: { label: 'Verificación de Google Search Console', description: 'Solo el código del meta tag (content="...")' },
+    bingSiteVerification: { label: 'Verificación de Bing Webmaster Tools', description: 'Solo el código del meta tag msvalidate.01' },
+    googleAnalyticsId: { label: 'ID de Google Analytics 4', description: 'Formato G-XXXXXXXXXX. Vacío = sin Analytics' },
+    allowSearchIndexing: { label: 'Permitir indexación en buscadores', description: 'Desactívalo solo temporalmente: añade noindex y bloquea robots.txt' },
+    businessAddress: { label: 'Dirección del negocio', description: 'Para Google (datos estructurados de negocio local)' },
+    facebookUrl: { label: 'Facebook (URL)' },
+    instagramUrl: { label: 'Instagram (URL)' },
+    tiktokUrl: { label: 'TikTok (URL)' },
+    youtubeUrl: { label: 'YouTube (URL)' },
     logo: { label: 'Logo principal' },
     favicon: { label: 'Favicon del navegador' },
     socialImage: { label: 'Imagen para compartir en redes' },
@@ -83,16 +92,17 @@ async function localizeContentManager(strapi: Core.Strapi) {
   if (component) {
     const configuration = await componentService.findConfiguration(component);
     const labels: Record<string, FieldLabel> = {
-      label: { label: 'Nombre de la característica', placeholder: 'Ej. Medidas' },
-      value: { label: 'Valor', placeholder: 'Ej. 10 x 20 metros' },
-      icon: { label: 'Icono de Iconify', description: 'Ej. boxicons:area' },
+      value: { label: 'Valor', placeholder: 'Ej. Alumbrado público' },
+      icon: { label: 'Icono de Iconify', description: 'Ej. akar-icons:light-bulb · busca iconos en icon-sets.iconify.design' },
     };
     for (const [name, options] of Object.entries(labels)) {
+      if (!configuration.metadatas[name]) continue;
       configuration.metadatas[name].edit = { ...configuration.metadatas[name].edit, ...options };
       configuration.metadatas[name].list = { ...configuration.metadatas[name].list, label: options.label };
     }
+    // El valor es el título visible de cada elemento en el panel
     await componentService.updateConfiguration(component, {
-      settings: configuration.settings,
+      settings: { ...configuration.settings, mainField: 'value' },
       layouts: configuration.layouts,
       metadatas: configuration.metadatas,
     });

@@ -1,0 +1,131 @@
+import type { Core } from '@strapi/strapi';
+
+const DEFAULT_SITE_URL = 'https://markenses.com.gt';
+
+const escapeHtml = (value: unknown) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Texto plano a partir del Markdown de la descripción
+export const plainText = (markdown: unknown, max = 160) => {
+  const text = String(markdown ?? '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~|-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text;
+};
+
+const absolute = (strapi: Core.Strapi, url?: string | null) => {
+  if (!url) return '';
+  if (/^https?:\/\//.test(url)) return url;
+  const base = String(strapi.config.get('server.url') || '').replace(/\/$/, '');
+  return `${base}${url}`;
+};
+
+async function loadSettings(strapi: Core.Strapi) {
+  const settings: any = await strapi
+    .documents('api::site-setting.site-setting')
+    .findFirst({ status: 'published', populate: ['socialImage', 'logo'] } as any);
+  return {
+    siteName: settings?.siteName || 'Markenses',
+    seoTitle: settings?.seoTitle || 'Markenses | Compras y ventas',
+    seoDescription: settings?.seoDescription || 'Casas, terrenos, vehiculos y articulos seleccionados en Guatemala.',
+    siteUrl: String(settings?.siteUrl || DEFAULT_SITE_URL).replace(/\/$/, ''),
+    allowSearchIndexing: settings?.allowSearchIndexing !== false,
+    socialImage: absolute(strapi, settings?.socialImage?.url) || absolute(strapi, settings?.logo?.url),
+  };
+}
+
+async function publishedProperties(strapi: Core.Strapi, slug?: string) {
+  return (await strapi.documents('api::property.property').findMany({
+    status: 'published',
+    filters: slug ? { slug } : undefined,
+    fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'location', 'updatedAt', 'category'],
+    populate: { images: { fields: ['url', 'alternativeText', 'width', 'height'] } },
+    sort: ['featured:desc', 'updatedAt:desc'],
+    limit: slug ? 1 : 5000,
+  } as any)) as any[];
+}
+
+export default ({ strapi }: { strapi: Core.Strapi }) => ({
+  async sitemap(ctx: any) {
+    const settings = await loadSettings(strapi);
+    const properties = await publishedProperties(strapi);
+    const lastmod = (date?: string) => (date ? new Date(date).toISOString() : new Date().toISOString());
+    const newest = properties[0]?.updatedAt;
+
+    const urls = [
+      `  <url><loc>${settings.siteUrl}/</loc><lastmod>${lastmod(newest)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      ...properties.map((property) => {
+        const images = (property.images || [])
+          .slice(0, 10)
+          .map((image: any) => `<image:image><image:loc>${escapeHtml(absolute(strapi, image.url))}</image:loc></image:image>`)
+          .join('');
+        return `  <url><loc>${settings.siteUrl}/propiedad/${encodeURIComponent(property.slug)}</loc><lastmod>${lastmod(property.updatedAt)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority>${images}</url>`;
+      }),
+    ];
+
+    ctx.set('Cache-Control', 'public, max-age=900');
+    ctx.type = 'application/xml; charset=utf-8';
+    ctx.body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`;
+  },
+
+  async robots(ctx: any) {
+    const settings = await loadSettings(strapi);
+    ctx.set('Cache-Control', 'public, max-age=900');
+    ctx.type = 'text/plain; charset=utf-8';
+    ctx.body = settings.allowSearchIndexing
+      ? `User-agent: *\nAllow: /\n\nSitemap: ${settings.siteUrl}/sitemap.xml\n`
+      : 'User-agent: *\nDisallow: /\n';
+  },
+
+  // HTML mínimo con Open Graph para bots que no ejecutan JavaScript (WhatsApp, Facebook, X, LinkedIn, Telegram...)
+  async share(ctx: any) {
+    const settings = await loadSettings(strapi);
+    const slug = ctx.params?.slug;
+    let title = settings.seoTitle;
+    let description = settings.seoDescription;
+    let image = settings.socialImage;
+    let url = `${settings.siteUrl}/`;
+    let type = 'website';
+
+    if (slug) {
+      const [property] = await publishedProperties(strapi, slug);
+      if (property) {
+        title = `${property.seoTitle || property.title} | ${settings.siteName}`;
+        description = property.seoDescription || plainText(property.description) || description;
+        image = absolute(strapi, property.images?.[0]?.url) || image;
+        url = `${settings.siteUrl}/propiedad/${encodeURIComponent(property.slug)}`;
+        type = 'product';
+      }
+    }
+
+    const meta = [
+      `<meta name="description" content="${escapeHtml(description)}">`,
+      `<meta name="robots" content="${settings.allowSearchIndexing ? 'index, follow' : 'noindex, nofollow'}">`,
+      `<link rel="canonical" href="${escapeHtml(url)}">`,
+      `<meta property="og:site_name" content="${escapeHtml(settings.siteName)}">`,
+      `<meta property="og:locale" content="es_GT">`,
+      `<meta property="og:type" content="${type}">`,
+      `<meta property="og:title" content="${escapeHtml(title)}">`,
+      `<meta property="og:description" content="${escapeHtml(description)}">`,
+      `<meta property="og:url" content="${escapeHtml(url)}">`,
+      image ? `<meta property="og:image" content="${escapeHtml(image)}">` : '',
+      image ? `<meta property="og:image:alt" content="${escapeHtml(title)}">` : '',
+      `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
+      `<meta name="twitter:title" content="${escapeHtml(title)}">`,
+      `<meta name="twitter:description" content="${escapeHtml(description)}">`,
+      image ? `<meta name="twitter:image" content="${escapeHtml(image)}">` : '',
+    ].filter(Boolean);
+
+    ctx.set('Cache-Control', 'public, max-age=300');
+    ctx.type = 'text/html; charset=utf-8';
+    ctx.body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${meta.join('')}</head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></body></html>`;
+  },
+});

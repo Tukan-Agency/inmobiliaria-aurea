@@ -1,4 +1,4 @@
-# Producción (solo backend Strapi). GitHub Actions copia este archivo a
+# Producción: backend Strapi + optimizador de imágenes Squoosh (interno). GitHub Actions copia este archivo a
 # /www/wwwroot/markenses/backend/. NO editar en el servidor.
 # Los secretos viven solo en el servidor: backend.env (chmod 600).
 # El frontend NO corre en Docker: es un build estático en /www/wwwroot/markenses/frontend.
@@ -19,6 +19,13 @@ services:
       PUBLIC_URL: https://api.markenses.com.gt
       IS_PROXIED: "true"
       CORS_ORIGINS: https://markenses.com.gt,https://www.markenses.com.gt
+      # Optimización de imágenes al subir (contenedor interno, sin cuota ni exposición pública)
+      SQUOOSH_API_URL: http://squoosh:3000
+      SQUOOSH_FORMAT: jpeg
+      SQUOOSH_QUALITY: "75"
+      SQUOOSH_MAX_WIDTH: "2400"
+    depends_on:
+      - squoosh
     volumes:
       - ./data:/app/data              # base de datos SQLite (persistente)
       - ./uploads:/app/public/uploads # imágenes subidas desde Strapi (persistente)
@@ -30,3 +37,24 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
+
+  squoosh:
+    # Construida por GitHub Actions desde github.com/photodangt-web/squoosh-rest-api (commit fijado)
+    image: ${REGISTRY_IMAGE}-squoosh:${IMAGE_TAG}
+    container_name: markenses-squoosh
+    restart: unless-stopped
+    environment:
+      MAX_INPUT_BYTES: "25000000"
+    # Sin "ports": solo accesible desde el backend por la red interna de Docker
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

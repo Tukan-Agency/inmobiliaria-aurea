@@ -23,6 +23,9 @@ env:
   IMAGE: ghcr.io/tukan-agency/inmobiliaria-aurea   # en minúsculas (requisito de Docker)
   BACKEND_DIR: /www/wwwroot/markenses/backend
   FRONTEND_DIR: /www/wwwroot/markenses/frontend
+  # Optimizador de imágenes: repo y commit fijado (actualizar SQUOOSH_REF para subir de versión)
+  SQUOOSH_REPO: photodangt-web/squoosh-rest-api
+  SQUOOSH_REF: ece45463aec05ed65c641f68a7337717f0ee84ed
 
 jobs:
   backend-image:
@@ -47,6 +50,32 @@ jobs:
             ${{ env.IMAGE }}-backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
+
+  squoosh-image:
+    name: Build imagen Squoosh (optimizador)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SQUOOSH_REPO }}
+          ref: ${{ env.SQUOOSH_REF }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Login a GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE }}-squoosh:${{ github.sha }}
+            ${{ env.IMAGE }}-squoosh:${{ env.SQUOOSH_REF }}
+          cache-from: type=gha,scope=squoosh
+          cache-to: type=gha,mode=max,scope=squoosh
 
   frontend-build:
     name: Build frontend
@@ -76,7 +105,7 @@ jobs:
 
   deploy:
     name: Desplegar en servidor
-    needs: [backend-image, frontend-build]
+    needs: [backend-image, squoosh-image, frontend-build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
@@ -149,6 +178,10 @@ jobs:
           curl -fsS -o /dev/null https://api.markenses.com.gt/_health
           curl -fsS -o /dev/null https://markenses.com.gt/
           curl -fsS -o /dev/null https://markenses.com.gt/ruta-de-prueba-spa
+          curl -fsS https://markenses.com.gt/sitemap.xml | grep -q "<urlset"
+          curl -fsS https://markenses.com.gt/robots.txt | grep -q "User-agent"
+          curl -fsS -A "WhatsApp/2.23" https://markenses.com.gt/ | grep -q 'og:title'
+          ssh prod "docker inspect -f '{{.State.Health.Status}}' markenses-squoosh"
           echo "Producción OK"
 
       - name: Limpiar llave

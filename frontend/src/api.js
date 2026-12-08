@@ -10,11 +10,33 @@ export const defaultSiteSettings = {
   seoKeywords: 'casas, terrenos, lotes, vehiculos, compra y venta, San Marcos, Guatemala',
   siteUrl: '',
   googleSiteVerification: '',
+  bingSiteVerification: '',
+  googleAnalyticsId: '',
   allowSearchIndexing: true,
+  businessAddress: '',
+  facebookUrl: '',
+  instagramUrl: '',
+  tiktokUrl: '',
+  youtubeUrl: '',
   logo: null,
   favicon: '/favicon.svg',
   socialImage: null,
 }
+
+// Texto plano desde Markdown (para meta descripciones y datos estructurados)
+export const plainText = (markdown, max = 160) => {
+  const text = String(markdown ?? '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~|-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text
+}
+
+const absoluteUrl = (url) => (url ? (url.startsWith('http') ? url : `${API_URL}${url}`) : null)
+// Versión reducida que Strapi genera al subir (para tarjetas y miniaturas)
+const thumbUrl = (image) => absoluteUrl(image?.formats?.medium?.url || image?.formats?.small?.url || image?.url)
 
 const imageUrl = (image) => {
   const url = image?.url || image?.formats?.large?.url
@@ -24,7 +46,9 @@ const imageUrl = (image) => {
 
 const normalize = (item) => {
   const data = item.attributes || item
-  const managedImages = (data.images?.data || data.images || []).map(imageUrl).filter(Boolean)
+  const imageItems = data.images?.data || data.images || []
+  const managedImages = imageItems.map(imageUrl).filter(Boolean)
+  const managedThumbs = imageItems.map((image) => thumbUrl(image) || imageUrl(image)).filter(Boolean)
   return {
     ...data,
     id: item.documentId || item.id,
@@ -34,6 +58,7 @@ const normalize = (item) => {
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
     specifications: Array.isArray(data.specifications) ? data.specifications : [],
     images: managedImages.length ? managedImages : (data.externalImages || []),
+    thumbs: managedImages.length ? managedThumbs : (data.externalImages || []),
   }
 }
 

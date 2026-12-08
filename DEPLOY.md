@@ -163,6 +163,23 @@ Recomendado en aaPanel → sitio `api.markenses.com.gt` → Reverse proxy → co
 
 ---
 
+## 8b. Optimización de imágenes y SEO
+
+**Imágenes (Squoosh):** cada imagen subida a Strapi pasa por la API `photodangt-web/squoosh-rest-api` antes de guardarse
+(`backend/src/extensions/upload/strapi-server.ts` + `backend/src/utils/image-optimizer.ts`).
+- En producción la API corre como contenedor interno `markenses-squoosh` (sin puertos públicos, sin cuota). Actions la compila desde el commit fijado en `SQUOOSH_REF` (`.github/workflows/deploy.yml`).
+- JPEG → MozJPEG calidad 75, máx. 2400 px de ancho. PNG/WebP/AVIF conservan formato. Solo se reemplaza si la versión optimizada pesa menos.
+- Si la API falla, la imagen se sube sin optimizar (nunca bloquea). Revisar: `docker logs markenses-backend | grep squoosh`.
+- Ajustes en `deploy/docker-compose.yml` (`SQUOOSH_*`).
+
+**SEO:**
+- `https://markenses.com.gt/sitemap.xml` y `/robots.txt` los genera Strapi (`backend/src/api/seo`) con las publicaciones publicadas; Nginx los expone desde `deploy/nginx/markenses-frontend-spa.conf`.
+- Bots de WhatsApp/Facebook/X/LinkedIn/Telegram reciben HTML con Open Graph (título, descripción, imagen) en `/` y `/propiedad/:slug`.
+- En Strapi: **Configuración del sitio** (títulos, Analytics GA4, verificación Google/Bing, redes, dirección) y en cada **Publicación** título/descripción SEO opcionales.
+- Tras publicar: registrar el sitio en Google Search Console y enviar `https://markenses.com.gt/sitemap.xml`.
+
+---
+
 ## 9. Checklist para cada cambio (IA o humano)
 
 - [ ] Diagnostiqué el problema (local, o producción en solo lectura).

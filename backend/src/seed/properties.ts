@@ -1,14 +1,14 @@
 const propertySpecifications = (area: number, bedrooms = 0, bathrooms = 0, parking = 0) => [
-  { label: 'Superficie', value: `${area} m2`, icon: 'solar:ruler-cross-pen-outline' },
-  ...(bedrooms ? [{ label: 'Recamaras', value: String(bedrooms), icon: 'solar:bed-outline' }] : []),
-  ...(bathrooms ? [{ label: 'Banos', value: String(bathrooms), icon: 'solar:bath-outline' }] : []),
-  ...(parking ? [{ label: 'Estacionamientos', value: String(parking), icon: 'solar:garage-outline' }] : []),
+  { value: `${area} m2`, icon: 'solar:ruler-cross-pen-outline' },
+  ...(bedrooms ? [{ value: `${bedrooms} habitaciones`, icon: 'solar:bed-outline' }] : []),
+  ...(bathrooms ? [{ value: `${bathrooms} baños`, icon: 'solar:bath-outline' }] : []),
+  ...(parking ? [{ value: `${parking} estacionamientos`, icon: 'solar:garage-outline' }] : []),
 ];
 
 const vehicleSpecifications = (year: number, mileage: number, condition: string) => [
-  { label: 'Modelo', value: String(year), icon: 'solar:calendar-outline' },
-  { label: 'Kilometraje', value: `${mileage.toLocaleString('es-GT')} km`, icon: 'solar:speedometer-low-outline' },
-  { label: 'Condicion', value: condition, icon: 'solar:shield-check-outline' },
+  { value: `Modelo ${year}`, icon: 'solar:calendar-outline' },
+  { value: `${mileage.toLocaleString('es-GT')} km`, icon: 'solar:speedometer-low-outline' },
+  { value: condition, icon: 'solar:shield-check-outline' },
 ];
 
 export const seedProperties = [
@@ -82,9 +82,9 @@ export const seedProperties = [
     description: 'Juego de sala contemporaneo de lineas limpias, estructura resistente y tapizado neutro facil de combinar.',
     amenities: ['Sofa de tres plazas', 'Dos butacas', 'Madera de roble', 'Tapizado antimanchas', 'Entrega disponible'],
     specifications: [
-      { label: 'Condicion', value: 'Nuevo', icon: 'solar:shield-check-outline' },
-      { label: 'Incluye', value: '3 piezas', icon: 'solar:sofa-2-outline' },
-      { label: 'Material', value: 'Madera de roble', icon: 'solar:layers-outline' },
+      { value: 'Nuevo', icon: 'solar:shield-check-outline' },
+      { value: '3 piezas', icon: 'solar:sofa-2-outline' },
+      { value: 'Madera de roble', icon: 'solar:layers-outline' },
     ],
     externalImages: ['https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1800&q=85', 'https://images.unsplash.com/photo-1550226891-ef816aed4a98?auto=format&fit=crop&w=1400&q=85', 'https://images.unsplash.com/photo-1550254478-ead40cc54513?auto=format&fit=crop&w=1400&q=85'],
   },

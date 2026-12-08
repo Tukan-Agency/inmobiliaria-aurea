@@ -1,14 +1,22 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import Lightbox from 'yet-another-react-lightbox'
+import Counter from 'yet-another-react-lightbox/plugins/counter'
 import Fullscreen from 'yet-another-react-lightbox/plugins/fullscreen'
 import Thumbnails from 'yet-another-react-lightbox/plugins/thumbnails'
 import Zoom from 'yet-another-react-lightbox/plugins/zoom'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, FileDown, Heart, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Search, SlidersHorizontal, X } from 'lucide-react'
-import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings } from './api'
+import { Swiper, SwiperSlide } from 'swiper/react'
+import { A11y, FreeMode, Keyboard, Navigation, Thumbs } from 'swiper/modules'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, Images, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Search, Share2, SlidersHorizontal, X } from 'lucide-react'
+import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings, plainText } from './api'
+import { getSpecifications } from './specifications'
+import 'swiper/css'
+import 'swiper/css/free-mode'
+import 'swiper/css/thumbs'
 import 'yet-another-react-lightbox/styles.css'
 import 'yet-another-react-lightbox/plugins/thumbnails.css'
+import 'yet-another-react-lightbox/plugins/counter.css'
 import './App.css'
 
 const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
@@ -18,13 +26,96 @@ const propertyPrice = (property) => displaysPrice(property) ? money.format(prope
 
 const useSiteSettings = () => useContext(SiteSettingsContext)
 
-function Seo({ title, description, image, type = 'website' }) {
+// ---------- Favoritos (guardados en el navegador, sin cuenta) ----------
+const FAVORITES_KEY = 'markenses-favorites'
+const FavoritesContext = createContext({ favorites: [], isFavorite: () => false, toggleFavorite: () => {} })
+const useFavorites = () => useContext(FavoritesContext)
+const readFavorites = () => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]')
+    return Array.isArray(stored) ? stored.filter((item) => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function FavoritesProvider({ children }) {
+  const [favorites, setFavorites] = useState(readFavorites)
+  useEffect(() => {
+    // Sincroniza entre pestañas abiertas
+    const onStorage = (event) => event.key === FAVORITES_KEY && setFavorites(readFavorites())
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+  const toggleFavorite = useCallback((slug) => {
+    setFavorites((current) => {
+      const next = current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug]
+      try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)) } catch { /* modo privado */ }
+      return next
+    })
+  }, [])
+  const value = useMemo(() => ({ favorites, isFavorite: (slug) => favorites.includes(slug), toggleFavorite }), [favorites, toggleFavorite])
+  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>
+}
+
+function FavoriteButton({ slug, title, className = 'heart', withLabel = false }) {
+  const { isFavorite, toggleFavorite } = useFavorites()
+  const saved = isFavorite(slug)
+  return <button
+    type="button"
+    className={`${className}${saved ? ' saved' : ''}`}
+    aria-pressed={saved}
+    aria-label={saved ? `Quitar ${title} de guardados` : `Guardar ${title}`}
+    title={saved ? 'Quitar de guardados' : 'Guardar'}
+    onClick={(event) => { event.preventDefault(); event.stopPropagation(); toggleFavorite(slug) }}
+  ><Heart size={18} fill={saved ? 'currentColor' : 'none'} />{withLabel && <span>{saved ? 'Guardado' : 'Guardar'}</span>}</button>
+}
+
+// ---------- SEO ----------
+const absoluteSiteUrl = (settings, path = window.location.pathname) => `${(settings.siteUrl || window.location.origin).replace(/\/$/, '')}${path}`
+
+function useScript(id, src) {
+  useEffect(() => {
+    if (!src || document.getElementById(id)) return
+    const script = document.createElement('script')
+    script.id = id
+    script.async = true
+    script.src = src
+    document.head.appendChild(script)
+  }, [id, src])
+}
+
+function Analytics() {
+  const { googleAnalyticsId } = useSiteSettings()
+  const location = useLocation()
+  const validId = /^G-[A-Z0-9]+$/.test(googleAnalyticsId || '') ? googleAnalyticsId : ''
+  useScript('ga4', validId && `https://www.googletagmanager.com/gtag/js?id=${validId}`)
+  useEffect(() => {
+    if (!validId) return
+    window.dataLayer = window.dataLayer || []
+    window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments) }
+    if (!window.__gaConfigured) {
+      window.gtag('js', new Date())
+      window.gtag('config', validId, { send_page_view: false })
+      window.__gaConfigured = true
+    }
+  }, [validId])
+  useEffect(() => {
+    if (!validId || !window.gtag) return
+    // SPA: registrar cada cambio de página
+    const timer = setTimeout(() => window.gtag('event', 'page_view', { page_title: document.title, page_location: window.location.href, page_path: location.pathname }), 50)
+    return () => clearTimeout(timer)
+  }, [validId, location.pathname])
+  return null
+}
+
+function Seo({ title, description, image, type = 'website', jsonLd }) {
   const settings = useSiteSettings()
   useEffect(() => {
     const finalTitle = title ? `${title} | ${settings.siteName}` : settings.seoTitle
-    const finalDescription = description || settings.seoDescription
+    const finalDescription = plainText(description || settings.seoDescription, 160)
     const finalImage = image || settings.socialImage
-    const canonicalUrl = settings.siteUrl ? `${settings.siteUrl.replace(/\/$/, '')}${window.location.pathname}` : window.location.href.split('#')[0]
+    const canonicalUrl = absoluteSiteUrl(settings)
     const setMeta = (attribute, key, value) => {
       let element = document.head.querySelector(`meta[${attribute}="${key}"]`)
       if (!value) {
@@ -56,6 +147,10 @@ function Seo({ title, description, image, type = 'website' }) {
     setMeta('name', 'keywords', settings.seoKeywords)
     setMeta('name', 'robots', settings.allowSearchIndexing ? 'index, follow' : 'noindex, nofollow')
     setMeta('name', 'google-site-verification', settings.googleSiteVerification)
+    setMeta('name', 'msvalidate.01', settings.bingSiteVerification)
+    setMeta('property', 'og:site_name', settings.siteName)
+    setMeta('property', 'og:locale', 'es_GT')
+    setMeta('property', 'og:image:alt', finalImage ? finalTitle : '')
     setMeta('property', 'og:title', finalTitle)
     setMeta('property', 'og:description', finalDescription)
     setMeta('property', 'og:type', type)
@@ -67,8 +162,80 @@ function Seo({ title, description, image, type = 'website' }) {
     setMeta('name', 'twitter:image', finalImage)
     setLink('canonical', canonicalUrl)
     setLink('icon', settings.favicon)
-  }, [description, image, settings, title, type])
+
+    // Datos estructurados (schema.org) para Google
+    const ld = jsonLd || null
+    let script = document.getElementById('json-ld')
+    if (!ld) script?.remove()
+    else {
+      if (!script) {
+        script = document.createElement('script')
+        script.id = 'json-ld'
+        script.type = 'application/ld+json'
+        document.head.appendChild(script)
+      }
+      script.textContent = JSON.stringify(ld)
+    }
+  }, [description, image, jsonLd, settings, title, type])
   return null
+}
+
+function businessJsonLd(settings) {
+  const url = absoluteSiteUrl(settings, '/')
+  const sameAs = [settings.facebookUrl, settings.instagramUrl, settings.tiktokUrl, settings.youtubeUrl].filter((item) => /^https?:\/\//.test(item || ''))
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'RealEstateAgent',
+        '@id': `${url}#negocio`,
+        name: settings.siteName,
+        description: settings.seoDescription,
+        url,
+        logo: settings.logo || absoluteSiteUrl(settings, '/markenses-icon.png'),
+        image: settings.socialImage || settings.logo || undefined,
+        telephone: settings.whatsappNumber ? `+${settings.whatsappNumber}` : undefined,
+        address: { '@type': 'PostalAddress', streetAddress: settings.businessAddress || undefined, addressLocality: settings.location, addressCountry: 'GT' },
+        areaServed: settings.location,
+        sameAs: sameAs.length ? sameAs : undefined,
+      },
+      { '@type': 'WebSite', '@id': `${url}#sitio`, url, name: settings.siteName, inLanguage: 'es-GT', publisher: { '@id': `${url}#negocio` } },
+    ],
+  }
+}
+
+function propertyJsonLd(property, settings) {
+  const url = absoluteSiteUrl(settings, `/propiedad/${property.slug}`)
+  const home = absoluteSiteUrl(settings, '/')
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Product',
+        name: property.title,
+        description: plainText(property.seoDescription || property.description, 500),
+        image: property.images.slice(0, 10),
+        category: property.category,
+        url,
+        offers: {
+          '@type': 'Offer',
+          url,
+          priceCurrency: 'GTQ',
+          ...(displaysPrice(property) ? { price: Number(property.price) } : {}),
+          availability: property.status === 'Vendida' ? 'https://schema.org/SoldOut' : property.status === 'Reservada' ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock',
+          seller: { '@type': 'RealEstateAgent', name: settings.siteName, url: home },
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: home },
+          { '@type': 'ListItem', position: 2, name: property.category, item: `${home.replace(/\/$/, '')}/#catalogo` },
+          { '@type': 'ListItem', position: 3, name: property.title, item: url },
+        ],
+      },
+    ],
+  }
 }
 
 function Logo({ onClick }) {
@@ -139,9 +306,9 @@ function PropertyCard({ property, index }) {
   return (
     <Link className="property-card" style={{ '--delay': `${index * 60}ms` }} to={`/propiedad/${property.slug}`}>
       <div className="card-image">
-        <img src={property.images[0]} alt={property.title} />
+        <img src={property.thumbs?.[0] || property.images[0]} alt={property.title} loading={index > 2 ? 'lazy' : 'eager'} decoding="async" />
         <span className={`status ${property.status !== 'Disponible' ? 'reserved' : ''}`}>{property.status}</span>
-        <button aria-label="Agregar a favoritos" className="heart" onClick={(event) => event.preventDefault()}><Heart size={18} /></button>
+        <FavoriteButton slug={property.slug} title={property.title} />
         <span className="view-property">Ver publicacion <ArrowRight size={16} /></span>
       </div>
       <div className="card-body">
@@ -163,16 +330,21 @@ function Home({ properties }) {
   const [search, setSearch] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const settings = useSiteSettings()
+  const { favorites } = useFavorites()
+  const jsonLd = useMemo(() => businessJsonLd(settings), [settings])
   const categories = ['Todos', 'Casa', 'Terreno', 'Apartamento', 'Vehiculo', 'Muebles', 'Otros']
+  const savedCount = properties.filter((property) => favorites.includes(property.slug)).length
+  const activeCategory = category === 'Guardados' && !savedCount ? 'Todos' : category
   const filtered = properties.filter((property) => {
-    const matchesCategory = category === 'Todos' || property.category === category
+    const matchesCategory = activeCategory === 'Todos' || (activeCategory === 'Guardados' ? favorites.includes(property.slug) : property.category === activeCategory)
     const matchesSearch = `${property.title} ${property.location}`.toLowerCase().includes(search.toLowerCase())
     const matchesPrice = !maxPrice || !displaysPrice(property) || property.price <= Number(maxPrice)
     return matchesCategory && matchesSearch && matchesPrice
   })
 
   return <>
-    <Seo />
+    <Seo jsonLd={jsonLd} />
     <section className="hero-section">
       <Header dark />
       <div className="hero-background" />
@@ -195,7 +367,10 @@ function Home({ properties }) {
       <section className="catalog" id="catalogo">
         <div className="section-heading"><div><p className="eyebrow dark-text">NUESTRA COLECCION</p><h2>Publicaciones seleccionadas</h2></div><span>{filtered.length.toString().padStart(2, '0')} publicaciones</span></div>
         <div className="catalog-tools">
-          <div className="categories">{categories.map((item) => <button className={category === item ? 'active' : ''} onClick={() => setCategory(item)} key={item}>{item}</button>)}</div>
+          <div className="categories">
+            {categories.map((item) => <button className={activeCategory === item ? 'active' : ''} onClick={() => setCategory(item)} key={item}>{item}</button>)}
+            {savedCount > 0 && <button className={activeCategory === 'Guardados' ? 'active saved-filter' : 'saved-filter'} onClick={() => setCategory('Guardados')}><Heart size={14} fill="currentColor" /> Guardados <b>{savedCount}</b></button>}
+          </div>
           <button className="filter-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={17} /> Filtros</button>
         </div>
         <div className={filtersOpen ? 'filters open' : 'filters'}>
@@ -211,15 +386,103 @@ function Home({ properties }) {
   </>
 }
 
+// ---------- Galería: carrusel táctil (Swiper) + miniaturas + visor a pantalla completa ----------
+function PropertyGallery({ property }) {
+  const images = property.images
+  const [thumbsSwiper, setThumbsSwiper] = useState(null)
+  const [mainSwiper, setMainSwiper] = useState(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const total = images.length
+  if (!total) return <div className="gallery gallery-empty"><Images /><span>Sin fotografías</span></div>
+
+  const openLightbox = () => setLightboxOpen(true)
+  return <section className="gallery" aria-label={`Galería de ${property.title}`}>
+    <div className="gallery-stage">
+      <Swiper
+        modules={[Navigation, Keyboard, Thumbs, A11y]}
+        onSwiper={setMainSwiper}
+        onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
+        thumbs={{ swiper: thumbsSwiper && !thumbsSwiper.destroyed ? thumbsSwiper : null }}
+        keyboard={{ enabled: true }}
+        spaceBetween={0}
+        speed={450}
+        grabCursor
+        a11y={{ prevSlideMessage: 'Foto anterior', nextSlideMessage: 'Foto siguiente', slideLabelMessage: 'Foto {{index}} de {{slidesLength}}' }}
+        className="gallery-main"
+      >
+        {images.map((src, index) => <SwiperSlide key={`${src}-${index}`}>
+          <button type="button" className="gallery-slide" onClick={openLightbox} aria-label={`Ampliar foto ${index + 1} de ${total}`}>
+            <span className="gallery-backdrop" style={{ backgroundImage: `url("${src}")` }} aria-hidden="true" />
+            <img src={src} alt={`${property.title} - foto ${index + 1}`} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index === 0 ? 'high' : 'auto'} />
+          </button>
+        </SwiperSlide>)}
+      </Swiper>
+      {total > 1 && <>
+        <button type="button" className="gallery-arrow prev" onClick={() => mainSwiper?.slidePrev()} disabled={activeIndex === 0} aria-label="Foto anterior"><ChevronLeft /></button>
+        <button type="button" className="gallery-arrow next" onClick={() => mainSwiper?.slideNext()} disabled={activeIndex === total - 1} aria-label="Foto siguiente"><ChevronRight /></button>
+      </>}
+      <span className="gallery-counter">{activeIndex + 1} / {total}</span>
+      <button type="button" className="gallery-expand" onClick={openLightbox}><Maximize2 size={16} /> Ver en pantalla completa</button>
+    </div>
+
+    {total > 1 && <Swiper
+      modules={[FreeMode, Thumbs]}
+      onSwiper={setThumbsSwiper}
+      watchSlidesProgress
+      freeMode
+      slidesPerView="auto"
+      spaceBetween={10}
+      className="gallery-thumbs"
+    >
+      {images.map((src, index) => <SwiperSlide key={`${src}-thumb-${index}`}>
+        <img src={property.thumbs?.[index] || src} alt="" loading="lazy" decoding="async" />
+      </SwiperSlide>)}
+    </Swiper>}
+
+    <Lightbox
+      open={lightboxOpen}
+      close={() => setLightboxOpen(false)}
+      index={activeIndex}
+      slides={images.map((src, index) => ({ src, alt: `${property.title} - foto ${index + 1}` }))}
+      plugins={[Counter, Fullscreen, Zoom, Thumbnails]}
+      on={{ view: ({ index }) => { setActiveIndex(index); mainSwiper?.slideTo(index, 0) } }}
+      counter={{ container: { style: { top: 'unset', bottom: 0 } } }}
+      zoom={{ maxZoomPixelRatio: 3, zoomInMultiplier: 2, scrollToZoom: true, doubleClickMaxStops: 2 }}
+      thumbnails={{ position: 'bottom', width: 96, height: 64, border: 0, borderRadius: 6, padding: 0, gap: 10, imageFit: 'cover', vignette: false, showToggle: true, hidden: window.innerWidth < 800 }}
+      carousel={{ finite: total <= 1, preload: 2, padding: window.innerWidth < 800 ? '8px' : '24px', spacing: '8%', imageFit: 'contain' }}
+      controller={{ closeOnBackdropClick: true, closeOnPullDown: true, closeOnPullUp: true }}
+      animation={{ swipe: 350 }}
+      labels={{ Next: 'Siguiente', Previous: 'Anterior', Close: 'Cerrar', 'Zoom in': 'Acercar', 'Zoom out': 'Alejar', 'Enter Fullscreen': 'Pantalla completa', 'Exit Fullscreen': 'Salir de pantalla completa', 'Show thumbnails': 'Mostrar miniaturas', 'Hide thumbnails': 'Ocultar miniaturas' }}
+      className="markenses-lightbox"
+    />
+  </section>
+}
+
+function ShareButton({ property }) {
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) await navigator.share({ title: property.title, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      }
+    } catch { /* el usuario canceló */ }
+  }
+  return <button type="button" className="detail-action" onClick={share}><Share2 size={17} /><span>{copied ? 'Enlace copiado' : 'Compartir'}</span></button>
+}
+
 function PropertyDetail({ properties }) {
   const { slug } = useParams()
   const settings = useSiteSettings()
   const { whatsappNumber } = settings
   const property = properties.find((item) => item.slug === slug)
-  const [activeImage, setActiveImage] = useState(0)
-  const [lightboxOpen, setLightboxOpen] = useState(false)
   const [pdfLoading, setPdfLoading] = useState(false)
-  if (!property) return <div className="not-found"><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
+  const jsonLd = useMemo(() => property && propertyJsonLd(property, settings), [property, settings])
+  if (!property) return <div className="not-found"><Seo title="Publicacion no encontrada" /><Logo /><h1>Publicacion no encontrada</h1><Link to="/">Volver al catalogo</Link></div>
   const handlePdfDownload = async () => {
     setPdfLoading(true)
     try {
@@ -233,31 +496,23 @@ function PropertyDetail({ properties }) {
     }
   }
   const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}${displaysPrice(property) ? `, con precio de ${money.format(property.price)}` : ''}. Quisiera recibir mas informacion. ${window.location.href}`)
-  const specifications = property.specifications?.length ? property.specifications : [
-    property.area > 0 && { label: 'Superficie', value: `${property.area.toLocaleString('es-GT')} m2`, icon: 'solar:ruler-cross-pen-outline' },
-    property.year > 0 && { label: 'Modelo', value: String(property.year), icon: 'solar:calendar-outline' },
-    property.mileage > 0 && { label: 'Kilometraje', value: `${property.mileage.toLocaleString('es-GT')} km`, icon: 'solar:speedometer-low-outline' },
-    property.condition && { label: 'Condicion', value: property.condition, icon: 'solar:shield-check-outline' },
-    property.bedrooms > 0 && { label: 'Recamaras', value: String(property.bedrooms), icon: 'solar:bed-outline' },
-    property.bathrooms > 0 && { label: 'Banos', value: String(property.bathrooms), icon: 'solar:bath-outline' },
-    property.parkingSpaces > 0 && { label: 'Estacionamientos', value: String(property.parkingSpaces), icon: 'solar:garage-outline' },
-  ].filter(Boolean)
+  const specifications = getSpecifications(property)
   return <div className="detail-page">
-    <Seo title={property.title} description={property.description} image={property.images[0]} type="product" />
+    <Seo title={property.seoTitle || property.title} description={property.seoDescription || property.description} image={property.images[0]} type="product" jsonLd={jsonLd} />
     <Header />
     <div className="detail-wrap">
-      <Link className="back" to="/#catalogo"><ArrowLeft size={17} /> Volver al catalogo</Link>
-      <div className="gallery">
-        <button className="gallery-main" onClick={() => setLightboxOpen(true)} aria-label="Ampliar imagen"><img src={property.images[activeImage] || property.images[0]} alt={property.title} /><span>{activeImage + 1} / {property.images.length}</span><i><Maximize2 /> Ampliar</i></button>
-        <div className="thumbnails">{property.images.map((image, index) => <button className={index === activeImage ? 'active' : ''} onClick={() => setActiveImage(index)} key={image}><img src={image} alt={`${property.title} ${index + 1}`} /></button>)}</div>
+      <div className="detail-toolbar">
+        <Link className="back" to="/#catalogo"><ArrowLeft size={17} /> Volver al catalogo</Link>
+        <div className="detail-actions"><ShareButton property={property} /><FavoriteButton slug={property.slug} title={property.title} className="detail-action" withLabel /></div>
       </div>
+      <PropertyGallery property={property} />
       <div className="detail-grid">
         <article>
           <p className="eyebrow dark-text">{property.category} · {property.status}</p>
           <h1>{property.title}</h1>
           <p className="detail-location"><MapPin size={18} /> {property.address || property.location}</p>
           <div className="specs">
-            {specifications.map((specification, index) => <div key={specification.id || `${specification.label}-${index}`}><Icon icon={specification.icon || 'solar:info-circle-outline'} /><strong>{specification.value}</strong><span>{specification.label}</span></div>)}
+            {specifications.map((specification, index) => <div key={specification.id || `${specification.value}-${index}`}><Icon icon={specification.icon} aria-hidden="true" /><strong>{specification.value}</strong></div>)}
           </div>
           <section className="description"><h2>Sobre esta publicacion</h2><p>{property.description}</p></section>
           <section className="amenities"><h2>Caracteristicas</h2><div>{property.amenities.map((amenity) => <span key={amenity}>{amenity}</span>)}</div></section>
@@ -266,21 +521,6 @@ function PropertyDetail({ properties }) {
       </div>
       <button className="pdf-download" onClick={handlePdfDownload} disabled={pdfLoading}><FileDown /><span><strong>{pdfLoading ? 'Preparando PDF...' : 'Descargar ficha PDF'}</strong><small>Informacion, precio, caracteristicas y galeria completa</small></span><ArrowRight /></button>
     </div>
-    <Lightbox
-      open={lightboxOpen}
-      close={() => setLightboxOpen(false)}
-      index={activeImage}
-      slides={property.images.map((src, index) => ({ src, alt: `${property.title} - imagen ${index + 1}` }))}
-      plugins={[Fullscreen, Thumbnails, Zoom]}
-      on={{ view: ({ index }) => setActiveImage(index) }}
-      zoom={{ maxZoomPixelRatio: 4, zoomInMultiplier: 2, scrollToZoom: true, pinchZoomV4: true }}
-      thumbnails={{ position: 'bottom', width: 88, height: 62, border: 2, borderRadius: 0, padding: 2, gap: 10, imageFit: 'cover' }}
-      carousel={{ finite: false, preload: 2, padding: '4%', spacing: '20%', imageFit: 'contain' }}
-      controller={{ closeOnBackdropClick: true, closeOnPullDown: true }}
-      labels={{ Next: 'Siguiente', Previous: 'Anterior', Close: 'Cerrar', 'Zoom in': 'Acercar', 'Zoom out': 'Alejar', 'Enter Fullscreen': 'Pantalla completa', 'Exit Fullscreen': 'Salir de pantalla completa' }}
-      render={{ controls: () => <div className="lightbox-guide"><strong>{activeImage + 1} / {property.images.length}</strong><span>Arrastra para mover · pellizca o usa la rueda para ampliar</span></div> }}
-      className="markenses-lightbox"
-    />
     <Footer />
   </div>
 }
@@ -311,5 +551,5 @@ export default function App() {
   useEffect(() => { getProperties().then(setProperties) }, [])
   useEffect(() => { getSiteSettings().then(setSettings) }, [])
   useEffect(() => { getPromotion().then(setPromotion) }, [])
-  return <SiteSettingsContext.Provider value={settings}>{properties === null ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /><PromotionPopup promotion={promotion} /></>}</SiteSettingsContext.Provider>
+  return <SiteSettingsContext.Provider value={settings}><FavoritesProvider><Analytics />{properties === null ? <div className="loader"><Logo /><span /></div> : <><ScrollManager /><Routes><Route path="/" element={<Home properties={properties} />} /><Route path="/propiedad/:slug" element={<PropertyDetail properties={properties} />} /></Routes><WhatsAppButton /><PromotionPopup promotion={promotion} /></>}</FavoritesProvider></SiteSettingsContext.Provider>
 }

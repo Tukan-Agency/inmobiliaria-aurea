@@ -43,32 +43,61 @@
       "type": "text"
     },
     "siteUrl": {
-      "type": "string"
+      "type": "string",
+      "default": "https://markenses.com.gt"
     },
     "googleSiteVerification": {
       "type": "string"
+    },
+    "bingSiteVerification": {
+      "type": "string"
+    },
+    "googleAnalyticsId": {
+      "type": "string",
+      "regex": "^(G-[A-Z0-9]+)?$"
     },
     "allowSearchIndexing": {
       "type": "boolean",
       "default": true
     },
+    "businessAddress": {
+      "type": "string"
+    },
+    "facebookUrl": {
+      "type": "string"
+    },
+    "instagramUrl": {
+      "type": "string"
+    },
+    "tiktokUrl": {
+      "type": "string"
+    },
+    "youtubeUrl": {
+      "type": "string"
+    },
     "logo": {
       "type": "media",
       "multiple": false,
       "required": false,
-      "allowedTypes": ["images"]
+      "allowedTypes": [
+        "images"
+      ]
     },
     "favicon": {
       "type": "media",
       "multiple": false,
       "required": false,
-      "allowedTypes": ["images"]
+      "allowedTypes": [
+        "images"
+      ]
     },
     "socialImage": {
       "type": "media",
       "multiple": false,
       "required": false,
-      "allowedTypes": ["images"]
+      "allowedTypes": [
+        "images"
+      ]
     }
   }
 }
