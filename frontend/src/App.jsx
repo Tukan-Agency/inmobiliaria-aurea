@@ -76,7 +76,7 @@ function WhatsAppButton() {
 
 function PropertyCard({ property, index }) {
   return (
-    <Link className="property-card reveal" style={{ '--delay': `${index * 70}ms` }} to={`/propiedad/${property.slug}`}>
+    <Link className="property-card" style={{ '--delay': `${index * 60}ms` }} to={`/propiedad/${property.slug}`}>
       <div className="card-image">
         <img src={property.images[0]} alt={property.title} />
         <span className={`status ${property.status !== 'Disponible' ? 'reserved' : ''}`}>{property.status}</span>
@@ -125,14 +125,14 @@ function Home({ properties }) {
     </section>
 
     <main>
-      <section className="intro reveal" id="nosotros">
+      <section className="intro" id="nosotros">
         <p className="eyebrow dark-text">UNA SELECCION DIFERENTE</p>
         <div><h2>Mucho mas que comprar y vender.<br /><em>Conectamos oportunidades.</em></h2><p>Nuestra especialidad son los bienes raices, pero tambien seleccionamos vehiculos, muebles y articulos con informacion clara para que puedas decidir con confianza.</p></div>
       </section>
 
       <section className="catalog" id="catalogo">
-        <div className="section-heading reveal"><div><p className="eyebrow dark-text">NUESTRA COLECCION</p><h2>Publicaciones seleccionadas</h2></div><span>{filtered.length.toString().padStart(2, '0')} publicaciones</span></div>
-        <div className="catalog-tools reveal">
+        <div className="section-heading"><div><p className="eyebrow dark-text">NUESTRA COLECCION</p><h2>Publicaciones seleccionadas</h2></div><span>{filtered.length.toString().padStart(2, '0')} publicaciones</span></div>
+        <div className="catalog-tools">
           <div className="categories">{categories.map((item) => <button className={category === item ? 'active' : ''} onClick={() => setCategory(item)} key={item}>{item}</button>)}</div>
           <button className="filter-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={17} /> Filtros</button>
         </div>
