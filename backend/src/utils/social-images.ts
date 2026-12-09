@@ -110,7 +110,9 @@ function wrap(value: string, size: number, weight: Weight, maxWidth: number, max
 function fit(value: string, sizes: number[], weight: Weight, maxWidth: number, maxLines: number) {
   for (const size of sizes) {
     const result = wrap(value, size, weight, maxWidth, maxLines);
-    if (!result.overflow) return { size, lines: result.lines };
+    // Cabe completo y ninguna palabra quedó cortada con "…"
+    const cut = result.lines.some((line) => line.endsWith('…') && !value.trim().endsWith('…'));
+    if (!result.overflow && !cut) return { size, lines: result.lines };
   }
   const size = sizes[sizes.length - 1];
   return { size, lines: wrap(value, size, weight, maxWidth, maxLines).lines };
