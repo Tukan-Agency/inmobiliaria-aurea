@@ -355,6 +355,8 @@ footer { background:#0d0f0d; }
 .pd-label { color:rgba(255,255,255,.6); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .pd-price strong { color:#fff; font-size:clamp(28px,2.6vw,38px); font-weight:800; line-height:1.1; letter-spacing:-.03em; overflow-wrap:anywhere; }
 .pd-price small { color:rgba(255,255,255,.55); font-size:12px; }
+.price-note { font-size:.52em; font-weight:700; letter-spacing:0; opacity:.78; white-space:nowrap; }
+.card-footer .price-note { display:inline; font-size:.62em; color:#737873; opacity:1; }
 .pd-keyspecs { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
 .pd-keyspecs li { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:10px; color:rgba(255,255,255,.88); font-size:14px; line-height:1.35; }
 .pd-keyspecs svg { width:20px; height:20px; color:var(--lime); }

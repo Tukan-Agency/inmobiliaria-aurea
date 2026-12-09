@@ -37,6 +37,9 @@ export type SocialProperty = {
   availability?: string;
   price?: number | string | null;
   showPrice?: boolean;
+  currency?: string | null;
+  currencySymbol?: string;
+  priceNote?: string | null;
   location?: string;
   address?: string;
   updatedAt?: string;
@@ -123,6 +126,7 @@ function fit(value: string, sizes: number[], weight: Weight, maxWidth: number, m
 const iconCache = new Map<string, string | null>();
 
 // Iconos de Iconify (los mismos identificadores que se usan en Strapi). Si no hay red, se omiten.
+// Se usa la API JSON (no el .svg suelto) porque Iconify limita las peticiones sueltas (HTTP 429).
 async function iconSvg(id: string | undefined, color: string) {
   if (!id || !/^[a-z0-9-]+:[a-z0-9-]+$/i.test(id)) return null;
   const key = `${id}|${color}`;
@@ -130,15 +134,20 @@ async function iconSvg(id: string | undefined, color: string) {
   const [prefix, name] = id.split(':');
   let svg: string | null = null;
   try {
-    const response = await fetch(`https://api.iconify.design/${prefix}/${name}.svg?color=${encodeURIComponent(color)}`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    const body = response.ok ? await response.text() : '';
-    svg = body.startsWith('<svg') && !/<script|onload=|href=/i.test(body) ? body : null;
+    const response = await fetch(`https://api.iconify.design/${prefix}.json?icons=${name}`, { signal: AbortSignal.timeout(3000) });
+    const set: any = response.ok ? await response.json() : {};
+    const realName = set.icons?.[name] ? name : set.aliases?.[name]?.parent;
+    const icon = realName ? set.icons?.[realName] : undefined;
+    if (icon?.body && !/<script|onload=|href=/i.test(icon.body)) {
+      const width = icon.width || set.width || 24;
+      const height = icon.height || set.height || 24;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${String(icon.body).replace(/currentColor/g, color)}</svg>`;
+    }
   } catch {
     svg = null;
   }
-  iconCache.set(key, svg);
+  // Solo se recuerda el resultado si hubo respuesta (un fallo de red se reintenta la próxima vez)
+  if (svg) iconCache.set(key, svg);
   return svg;
 }
 
@@ -243,11 +252,14 @@ async function toJpeg(svg: string, quality = 82) {
 
 /* ------------------------------------------------------------------ textos */
 
-const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 });
+const amount = new Intl.NumberFormat('es-GT', { maximumFractionDigits: 2 });
 
+// "Q50,000 por cuerda": símbolo de la moneda + cantidad + descripción opcional
 const priceLabel = (property: SocialProperty) => {
   const value = Number(property.price);
-  return property.showPrice !== false && value > 0 ? money.format(value) : '';
+  if (property.showPrice === false || !(value > 0)) return '';
+  const note = String(property.priceNote || '').trim();
+  return `${property.currencySymbol || 'Q'}${amount.format(value)}${note ? ` ${note}` : ''}`;
 };
 
 const kicker = (property: SocialProperty) => {

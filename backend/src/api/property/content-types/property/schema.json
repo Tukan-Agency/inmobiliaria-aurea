@@ -18,8 +18,7 @@
     },
     "slug": {
       "type": "uid",
-      "targetField": "title",
-      "required": true
+      "targetField": "title"
     },
     "description": {
       "type": "richtext",
@@ -51,6 +50,15 @@
     "price": {
       "type": "decimal",
       "min": 0
+    },
+    "currency": {
+      "type": "customField",
+      "customField": "global::currency",
+      "default": "GTQ"
+    },
+    "priceNote": {
+      "type": "string",
+      "maxLength": 40
     },
     "showPrice": {
       "type": "boolean",

@@ -60,15 +60,36 @@ async function loadSettings(strapi: Core.Strapi) {
   };
 }
 
+const DEFAULT_SYMBOLS: Record<string, string> = { GTQ: 'Q', USD: '$' };
+
+// Símbolo de cada moneda según Configuración del sitio (GTQ → Q, USD → $…)
+async function currencySymbols(strapi: Core.Strapi) {
+  const settings: any = await strapi
+    .documents('api::site-setting.site-setting')
+    .findFirst({ status: 'published', populate: ['currencies'] } as any);
+  const symbols: Record<string, string> = { ...DEFAULT_SYMBOLS };
+  for (const item of settings?.currencies || []) {
+    const code = String(item?.code || '').trim().toUpperCase();
+    if (code && item?.symbol) symbols[code] = String(item.symbol).trim();
+  }
+  const first = String(settings?.currencies?.[0]?.code || 'GTQ').trim().toUpperCase();
+  return { symbols, first };
+}
+
 async function publishedProperties(strapi: Core.Strapi, slug?: string) {
-  return (await strapi.documents('api::property.property').findMany({
+  const { symbols, first } = await currencySymbols(strapi);
+  const properties = (await strapi.documents('api::property.property').findMany({
     status: 'published',
     filters: slug ? { slug } : undefined,
-    fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'location', 'address', 'updatedAt', 'category', 'availability', 'externalImages'],
+    fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'currency', 'priceNote', 'location', 'address', 'updatedAt', 'category', 'availability', 'externalImages'],
     populate: { images: { fields: ['url', 'alternativeText', 'width', 'height', 'mime'] }, specifications: true },
     sort: ['featured:desc', 'updatedAt:desc'],
     limit: slug ? 1 : 5000,
   } as any)) as any[];
+  return properties.map((property) => {
+    const code = String(property.currency || first).toUpperCase();
+    return { ...property, currencySymbol: symbols[code] || code };
+  });
 }
 
 // Caché en memoria de las imágenes generadas (la clave cambia cuando se edita la publicación o la configuración)

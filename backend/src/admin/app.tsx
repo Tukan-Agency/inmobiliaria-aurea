@@ -22,6 +22,15 @@ export default {
       },
     });
     app.customFields.register({
+      name: 'currency',
+      type: 'string',
+      intlLabel: { id: 'markenses.currency.label', defaultMessage: 'Moneda' },
+      intlDescription: { id: 'markenses.currency.description', defaultMessage: 'Moneda del precio' },
+      components: {
+        Input: async () => import('./components/CurrencySelectInput') as any,
+      },
+    });
+    app.customFields.register({
       name: 'icon',
       type: 'string',
       intlLabel: {

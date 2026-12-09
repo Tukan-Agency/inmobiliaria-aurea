@@ -10,7 +10,7 @@ import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { A11y, FreeMode, Keyboard, Navigation, Thumbs } from 'swiper/modules'
 import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, Images, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Play, Search, Share2, SlidersHorizontal, X } from 'lucide-react'
-import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings, plainText, shareImageUrl } from './api'
+import { defaultSiteSettings, formatPrice, getProperties, getPromotion, getSiteSettings, plainText, shareImageUrl } from './api'
 import { getSpecifications } from './specifications'
 import 'swiper/css'
 import 'swiper/css/free-mode'
@@ -20,12 +20,18 @@ import 'yet-another-react-lightbox/plugins/thumbnails.css'
 import 'yet-another-react-lightbox/plugins/counter.css'
 import './App.css'
 
-const money = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 })
 const SiteSettingsContext = createContext(defaultSiteSettings)
 const displaysPrice = (property) => property.showPrice !== false && Number(property.price) > 0
-const propertyPrice = (property) => displaysPrice(property) ? money.format(property.price) : 'Consultar precio'
 
 const useSiteSettings = () => useContext(SiteSettingsContext)
+
+// Precio con moneda y descripción opcional: "Q50,000 por cuerda"
+function PriceText({ property }) {
+  const { currencies } = useSiteSettings()
+  const price = formatPrice(property, currencies)
+  if (!price) return 'Consultar precio'
+  return <>{price.amount}{price.note && <span className="price-note"> {price.note}</span>}</>
+}
 
 // ---------- Favoritos (guardados en el navegador, sin cuenta) ----------
 const FAVORITES_KEY = 'markenses-favorites'
@@ -238,7 +244,7 @@ function propertyJsonLd(property, settings) {
         offers: {
           '@type': 'Offer',
           url,
-          priceCurrency: 'GTQ',
+          priceCurrency: formatPrice(property, settings.currencies)?.currency.code || property.currency || settings.currencies?.[0]?.code || 'GTQ',
           ...(displaysPrice(property) ? { price: Number(property.price) } : {}),
           availability: property.status === 'Vendida' ? 'https://schema.org/SoldOut' : property.status === 'Reservada' ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock',
           seller: { '@type': 'RealEstateAgent', name: settings.siteName, url: home },
@@ -334,7 +340,7 @@ function PropertyCard({ property, index }) {
         <h3>{property.title}</h3>
         <p className="location"><MapPin size={15} /> {property.location}</p>
         <div className="card-footer">
-          <strong>{propertyPrice(property)}</strong>
+          <strong><PriceText property={property} /></strong>
           {property.bedrooms > 0 && <span><BedDouble size={16} /> {property.bedrooms}</span>}
           {property.bathrooms > 0 && <span><Bath size={16} /> {property.bathrooms}</span>}
         </div>
@@ -537,11 +543,12 @@ function PropertyDetail({ properties }) {
       setPdfLoading(false)
     }
   }
-  const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}${displaysPrice(property) ? `, con precio de ${money.format(property.price)}` : ''}. Quisiera recibir mas informacion. ${window.location.href}`)
+  const price = formatPrice(property, settings.currencies)
+  const message = encodeURIComponent(`Hola, me interesa la publicacion ${property.title}, ubicada en ${property.location}${price ? `, con precio de ${price.text}` : ''}. Quisiera recibir mas informacion. ${window.location.href}`)
   const specifications = getSpecifications(property)
   const keySpecs = specifications.slice(0, 3)
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`
-  const hasPrice = displaysPrice(property)
+  const hasPrice = Boolean(price)
   return <div className="detail-page">
     <Seo title={property.seoTitle || property.title} description={property.seoDescription || property.description} image={shareImageUrl(property.slug)} type="website" jsonLd={jsonLd} />
     <Header />
@@ -559,8 +566,8 @@ function PropertyDetail({ properties }) {
             <p className="pd-location"><MapPin size={16} aria-hidden="true" /><span>{property.address || property.location}</span></p>
             <div className="pd-price">
               <span className="pd-label">{hasPrice ? 'Precio de venta' : 'Informacion de precio'}</span>
-              <strong>{propertyPrice(property)}</strong>
-              {hasPrice && <small>Quetzales (GTQ)</small>}
+              <strong><PriceText property={property} /></strong>
+              {hasPrice && <small>{price.currency.name ? `${price.currency.name} (${price.currency.code})` : price.currency.code}</small>}
             </div>
             {keySpecs.length > 0 && <ul className="pd-keyspecs">
               {keySpecs.map((specification, index) => <li key={specification.id || `${specification.value}-${index}`}><Icon icon={specification.icon} aria-hidden="true" /><span>{specification.value}</span></li>)}
@@ -599,7 +606,7 @@ function PropertyDetail({ properties }) {
       </div>
     </div>
     <div className={`pd-bar${showContactBar ? ' visible' : ''}`} aria-hidden={!showContactBar}>
-      <div className="pd-bar-price"><span>{hasPrice ? 'Precio de venta' : property.category}</span><strong>{propertyPrice(property)}</strong></div>
+      <div className="pd-bar-price"><span>{hasPrice ? 'Precio de venta' : property.category}</span><strong><PriceText property={property} /></strong></div>
       <a className="pd-cta" href={whatsappUrl} target="_blank" rel="noreferrer" tabIndex={showContactBar ? 0 : -1}><MessageCircle size={18} aria-hidden="true" /> Consultar</a>
     </div>
     <Footer />

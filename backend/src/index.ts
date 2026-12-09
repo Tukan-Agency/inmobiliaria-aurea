@@ -6,11 +6,13 @@ type FieldLabel = { label: string; description?: string; placeholder?: string; v
 const spanishLabels: Record<string, Record<string, FieldLabel>> = {
   'api::property.property': {
     title: { label: 'Título' },
-    slug: { label: 'Enlace permanente', description: 'Se genera a partir del titulo' },
+    slug: { label: 'Enlace permanente (automático)', description: 'Déjalo vacío: se crea solo a partir del título al guardar. Solo cámbialo si quieres un enlace distinto' },
     description: { label: 'Descripción completa' },
     category: { label: 'Categoría' },
     availability: { label: 'Disponibilidad' },
-    price: { label: 'Precio' },
+    price: { label: 'Precio', description: 'Solo el número, sin símbolo ni comas. Ej. 50000' },
+    currency: { label: 'Moneda', description: 'Las monedas se administran en Configuración del sitio' },
+    priceNote: { label: 'Descripción del precio o medida (opcional)', description: 'Se muestra junto al precio: por cuerda, por metro², por lote, negociable…', placeholder: 'Ej. por cuerda' },
     showPrice: { label: 'Mostrar precio', description: 'Desactiva para mostrar "Consultar precio"' },
     area: { label: 'Superficie en metros cuadrados' },
     bedrooms: { label: 'Habitaciones' },
@@ -31,6 +33,7 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
   },
   'api::site-setting.site-setting': {
     siteName: { label: 'Nombre comercial' },
+    currencies: { label: 'Monedas', description: 'Monedas que podrás elegir en cada publicación. La primera es la predeterminada. Ej. Quetzales · Q · GTQ, Dólares · $ · USD' },
     tagline: { label: 'Eslogan' },
     location: { label: 'Ubicación de la empresa' },
     whatsappNumber: { label: 'Número de WhatsApp', description: 'Con código de país, sin espacios ni símbolos' },
@@ -68,6 +71,37 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
   },
 };
 
+const slugify = (value: string) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+
+async function fillSlug(strapi: Core.Strapi, data: any, rowId?: number) {
+  if (!data || String(data.slug || '').trim()) return;
+  let documentId = data.documentId;
+  let title = data.title;
+  if ((!documentId || !title) && rowId) {
+    const row: any = await strapi.db.query('api::property.property').findOne({ where: { id: rowId }, select: ['documentId', 'title'] });
+    documentId = documentId || row?.documentId;
+    title = title || row?.title;
+  }
+  const base = slugify(title) || 'publicacion';
+  const taken = new Set(
+    ((await strapi.db.query('api::property.property').findMany({
+      where: { slug: { $startsWith: base }, ...(documentId ? { documentId: { $ne: documentId } } : {}) },
+      select: ['slug'],
+    })) as any[]).map((row) => row.slug),
+  );
+  let slug = base;
+  for (let index = 2; taken.has(slug); index += 1) slug = `${base}-${index}`;
+  data.slug = slug;
+}
+
 async function localizeContentManager(strapi: Core.Strapi) {
   const service = strapi.plugin('content-manager').service('content-types') as any;
   for (const [uid, fields] of Object.entries(spanishLabels)) {
@@ -88,6 +122,25 @@ async function localizeContentManager(strapi: Core.Strapi) {
   }
 
   const componentService = strapi.plugin('content-manager').service('components') as any;
+  const currencyComponent = componentService.findComponent('shared.currency');
+  if (currencyComponent) {
+    const configuration = await componentService.findConfiguration(currencyComponent);
+    const labels: Record<string, FieldLabel> = {
+      name: { label: 'Nombre', placeholder: 'Ej. Quetzales' },
+      symbol: { label: 'Símbolo', placeholder: 'Ej. Q' },
+      code: { label: 'Código (3 letras)', placeholder: 'Ej. GTQ' },
+    };
+    for (const [name, options] of Object.entries(labels)) {
+      if (!configuration.metadatas[name]) continue;
+      configuration.metadatas[name].edit = { ...configuration.metadatas[name].edit, ...options };
+      configuration.metadatas[name].list = { ...configuration.metadatas[name].list, label: options.label };
+    }
+    await componentService.updateConfiguration(currencyComponent, {
+      settings: { ...configuration.settings, mainField: 'name' },
+      layouts: configuration.layouts,
+      metadatas: configuration.metadatas,
+    });
+  }
   const component = componentService.findComponent('shared.specification');
   if (component) {
     const configuration = await componentService.findConfiguration(component);
@@ -123,6 +176,12 @@ export default {
       inputSize: { default: 12, isResizable: true },
     });
     // Selector de iconos de Iconify (se guarda como texto "prefijo:nombre")
+    // Selector de moneda (guarda el código, p. ej. GTQ) según las monedas de Configuración del sitio
+    strapi.customFields.register({
+      name: 'currency',
+      type: 'string',
+      inputSize: { default: 4, isResizable: true },
+    });
     strapi.customFields.register({
       name: 'icon',
       type: 'string',
@@ -138,6 +197,19 @@ export default {
    * run jobs, or perform some special logic.
    */
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    // Enlace permanente automático: si el slug viene vacío se crea a partir del título
+    strapi.db.lifecycles.subscribe({
+      models: ['api::property.property'],
+      async beforeCreate(event: any) {
+        await fillSlug(strapi, event.params.data);
+      },
+      async beforeUpdate(event: any) {
+        const data = event.params.data;
+        if (!data || !('slug' in data)) return;
+        await fillSlug(strapi, data, event.params.where?.id);
+      },
+    });
+
     const publicRole = await strapi
       .query('plugin::users-permissions.role')
       .findOne({ where: { type: 'public' } });

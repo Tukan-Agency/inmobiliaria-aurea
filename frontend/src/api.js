@@ -3,7 +3,34 @@ const API_URL = import.meta.env.VITE_STRAPI_URL || 'http://localhost:1337'
 // Portada generada por Strapi (1200x630) para compartir en redes
 export const shareImageUrl = (slug) => `${API_URL.replace(/\/$/, '')}/api/seo/og-image${slug ? `/${encodeURIComponent(slug)}` : ''}.jpg`
 
+export const DEFAULT_CURRENCIES = [
+  { name: 'Quetzales', symbol: 'Q', code: 'GTQ' },
+  { name: 'Dólares', symbol: '$', code: 'USD' },
+]
+
+const amountFormat = new Intl.NumberFormat('es-GT', { maximumFractionDigits: 2 })
+
+// Precio listo para mostrar: { amount: 'Q50,000', note: 'por cuerda', text: 'Q50,000 por cuerda', currency }
+export function formatPrice(property, currencies = DEFAULT_CURRENCIES) {
+  const value = Number(property?.price)
+  if (property?.showPrice === false || !(value > 0)) return null
+  const list = currencies?.length ? currencies : DEFAULT_CURRENCIES
+  const code = String(property.currency || list[0].code).toUpperCase()
+  const currency = list.find((item) => item.code === code) || DEFAULT_CURRENCIES.find((item) => item.code === code) || { name: code, symbol: code, code }
+  const amount = `${currency.symbol}${amountFormat.format(value)}`
+  const note = String(property.priceNote || '').trim()
+  return { amount, note, text: note ? `${amount} ${note}` : amount, currency }
+}
+
+const normalizeCurrencies = (items) => {
+  const list = (Array.isArray(items) ? items : [])
+    .map((item) => ({ name: String(item?.name || '').trim(), symbol: String(item?.symbol || '').trim(), code: String(item?.code || '').trim().toUpperCase() }))
+    .filter((item) => item.code && item.symbol)
+  return list.length ? list : DEFAULT_CURRENCIES
+}
+
 export const defaultSiteSettings = {
+  currencies: DEFAULT_CURRENCIES,
   siteName: 'Markenses',
   tagline: 'Compras y ventas',
   location: 'San Marcos, Guatemala',
@@ -67,6 +94,8 @@ const normalize = (item) => {
     ...data,
     id: item.documentId || item.id,
     price: Number(data.price),
+    currency: data.currency ? String(data.currency).toUpperCase() : '',
+    priceNote: String(data.priceNote || '').trim(),
     area: Number(data.area),
     status: data.availability || data.status,
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
@@ -90,7 +119,7 @@ export async function getProperties() {
 
 export async function getSiteSettings() {
   try {
-    const response = await fetch(`${API_URL}/api/site-setting?populate=logo,favicon,socialImage`)
+    const response = await fetch(`${API_URL}/api/site-setting?populate=logo,favicon,socialImage,currencies`)
     if (!response.ok) throw new Error('Configuracion no disponible')
     const payload = await response.json()
     if (!payload.data) return defaultSiteSettings
@@ -101,6 +130,7 @@ export async function getSiteSettings() {
       logo: imageUrl(data.logo?.data || data.logo),
       favicon: imageUrl(data.favicon?.data || data.favicon) || defaultSiteSettings.favicon,
       socialImage: imageUrl(data.socialImage?.data || data.socialImage),
+      currencies: normalizeCurrencies(data.currencies),
     }
   } catch {
     return defaultSiteSettings

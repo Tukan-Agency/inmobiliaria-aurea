@@ -75,10 +75,70 @@ const translateQuery = (query: string) =>
     .map((word) => SPANISH[word] || word)
     .join(' ');
 
-const iconUrl = (id: string) => {
-  const [prefix, iconName] = id.split(':');
-  return `${API}/${prefix}/${iconName}.svg?color=%2332324d`;
+/*
+ * Los iconos se piden en bloque (una petición por colección) a la API JSON de Iconify y se
+ * dibujan como SVG local. Pedir cada .svg por separado hace que Iconify responda 429.
+ */
+const svgCache = new Map<string, string | null>();
+
+type IconSet = {
+  width?: number;
+  height?: number;
+  icons?: Record<string, { body: string; width?: number; height?: number }>;
+  aliases?: Record<string, { parent: string }>;
 };
+
+const toDataUri = (body: string, width: number, height: number) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="24" height="24" style="color:#32324d">${body}</svg>`,
+  )}`;
+
+async function loadIcons(ids: string[]) {
+  const missing = ids.filter((id) => ICON_ID.test(id) && !svgCache.has(id));
+  const byPrefix = new Map<string, string[]>();
+  for (const id of missing) {
+    const [prefix, iconName] = id.split(':');
+    byPrefix.set(prefix, [...(byPrefix.get(prefix) || []), iconName]);
+  }
+  await Promise.all(
+    [...byPrefix.entries()].map(async ([prefix, names]) => {
+      try {
+        const response = await fetch(`${API}/${prefix}.json?icons=${names.join(',')}`);
+        const set: IconSet = response.ok ? await response.json() : {};
+        for (const iconName of names) {
+          const realName = set.icons?.[iconName] ? iconName : set.aliases?.[iconName]?.parent;
+          const icon = realName ? set.icons?.[realName] : undefined;
+          svgCache.set(
+            `${prefix}:${iconName}`,
+            icon ? toDataUri(icon.body, icon.width || set.width || 24, icon.height || set.height || 24) : null,
+          );
+        }
+      } catch {
+        // Sin conexión: se reintentará en la próxima búsqueda
+      }
+    }),
+  );
+}
+
+// Devuelve las vistas previas de los iconos pedidos y se actualiza cuando llegan
+function useIconPreviews(ids: string[]) {
+  const [, setVersion] = useState(0);
+  const key = ids.join('|');
+  useEffect(() => {
+    let active = true;
+    loadIcons(ids).then(() => active && setVersion((version) => version + 1));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return (id: string) => svgCache.get(id) || null;
+}
+
+function IconPreview({ src, id, size }: { src: string | null; id: string; size: number }) {
+  if (src) return <img src={src} alt={id} width={size} height={size} />;
+  return <span aria-hidden style={{ width: size, height: size, borderRadius: 4, background: '#eaeaef', display: 'block' }} />;
+}
 
 const IconPickerInput = forwardRef<HTMLInputElement, IconPickerInputProps>((props, ref) => {
   const { attribute, disabled, error, hint, intlLabel, name, onChange, required, value } = props;
@@ -91,6 +151,7 @@ const IconPickerInput = forwardRef<HTMLInputElement, IconPickerInputProps>((prop
   const [open, setOpen] = useState(false);
   const [searchError, setSearchError] = useState('');
   const requestId = useRef(0);
+  const preview = useIconPreviews(open ? [current, ...results] : [current]);
 
   const translate = (message?: MessageDescriptor | string) => {
     if (!message) return undefined;
@@ -159,7 +220,7 @@ const IconPickerInput = forwardRef<HTMLInputElement, IconPickerInputProps>((prop
           title={open ? 'Cerrar buscador' : 'Buscar icono'}
           style={{ width: 40, minWidth: 40, border: '1px solid #dcdce4', borderRadius: 4, background: '#fff', display: 'grid', placeItems: 'center', cursor: disabled ? 'default' : 'pointer' }}
         >
-          {ICON_ID.test(current) ? <img src={iconUrl(current)} alt="" width={22} height={22} /> : <span aria-hidden>?</span>}
+          {ICON_ID.test(current) ? <IconPreview src={preview(current)} id={current} size={22} /> : <span aria-hidden>?</span>}
         </button>
         <input
           ref={ref}
@@ -213,7 +274,7 @@ const IconPickerInput = forwardRef<HTMLInputElement, IconPickerInputProps>((prop
                   title={id}
                   style={{ height: 44, display: 'grid', placeItems: 'center', borderRadius: 4, border: id === current ? '2px solid #4945ff' : '1px solid #eaeaef', background: id === current ? '#f0f0ff' : '#fff', cursor: 'pointer' }}
                 >
-                  <img src={iconUrl(id)} alt={id} width={24} height={24} loading="lazy" />
+                  <IconPreview src={preview(id)} id={id} size={24} />
                 </button>
               ))}
             </Box>

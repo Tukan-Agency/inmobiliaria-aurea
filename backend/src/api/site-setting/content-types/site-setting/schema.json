@@ -29,6 +29,11 @@
       "type": "string",
       "default": "50258998797"
     },
+    "currencies": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.currency"
+    },
     "seoTitle": {
       "type": "string",
       "required": true,
