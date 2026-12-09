@@ -161,6 +161,11 @@ Recomendado en aaPanel → sitio `api.markenses.com.gt` → Reverse proxy → co
 `proxy_set_header X-Forwarded-Proto $scheme;` y cambiar `proxy_set_header Host localhost;` por `proxy_set_header Host $host;`
 (así Strapi marca las cookies del panel como `Secure`).
 
+**API: subidas grandes y `/uploads`:** `deploy/nginx/markenses-api.conf` (lo instala Actions en
+`extension/api.markenses.com.gt/markenses.conf`) sube el límite a 300 MB para videos y sirve `/uploads/` directo
+desde el disco (rangos de bytes para video en iPhone/Safari, caché 30 días). Strapi también acepta 300 MB
+(`backend/config/middlewares.ts` y `plugins.ts`).
+
 **IPv6 / errores 502 intermitentes:** el proxy de aaPanel apunta a `http://localhost:1337` y `localhost` resuelve
 primero a `::1`. Por eso `deploy/docker-compose.yml` publica el backend en `127.0.0.1:1337` **y** `[::1]:1337`.
 No quitar ninguno de los dos: sin `::1` nginx marca el upstream como caído y el panel de Strapi muestra
@@ -169,6 +174,8 @@ No quitar ninguno de los dos: sin `::1` nginx marca el upstream como caído y el
 ---
 
 ## 8b. Optimización de imágenes y SEO
+
+**Videos:** la galería de cada publicación acepta videos (MP4 recomendado, hasta 300 MB). No pasan por Squoosh; la galería y el visor los reproducen, y las portadas, posts, PDF y sitemap los ignoran (usan solo fotos).
 
 **Imágenes (Squoosh):** cada imagen subida a Strapi pasa por la API `photodangt-web/squoosh-rest-api` antes de guardarse
 (`backend/src/extensions/upload/strapi-server.ts` + `backend/src/utils/image-optimizer.ts`).

@@ -65,7 +65,7 @@ async function publishedProperties(strapi: Core.Strapi, slug?: string) {
     status: 'published',
     filters: slug ? { slug } : undefined,
     fields: ['title', 'slug', 'description', 'seoTitle', 'seoDescription', 'price', 'showPrice', 'location', 'address', 'updatedAt', 'category', 'availability', 'externalImages'],
-    populate: { images: { fields: ['url', 'alternativeText', 'width', 'height'] }, specifications: true },
+    populate: { images: { fields: ['url', 'alternativeText', 'width', 'height', 'mime'] }, specifications: true },
     sort: ['featured:desc', 'updatedAt:desc'],
     limit: slug ? 1 : 5000,
   } as any)) as any[];
@@ -106,9 +106,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const urls = [
       `  <url><loc>${settings.siteUrl}/</loc><lastmod>${lastmod(newest)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
       ...properties.map((property) => {
-        const images = (property.images || [])
+        const images = propertyImageUrls(property)
           .slice(0, 10)
-          .map((image: any) => `<image:image><image:loc>${escapeHtml(absolute(strapi, image.url))}</image:loc></image:image>`)
+          .map((url: string) => `<image:image><image:loc>${escapeHtml(absolute(strapi, url))}</image:loc></image:image>`)
           .join('');
         return `  <url><loc>${settings.siteUrl}/propiedad/${encodeURIComponent(property.slug)}</loc><lastmod>${lastmod(property.updatedAt)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority>${images}</url>`;
       }),

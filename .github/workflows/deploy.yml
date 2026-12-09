@@ -161,17 +161,19 @@ jobs:
             dist/ "prod:$FRONTEND_DIR/"
           ssh prod "chown -R www:www $FRONTEND_DIR 2>/dev/null || true"
 
-      - name: Nginx - regla SPA del frontend (versionada en deploy/nginx)
+      - name: Nginx - regla SPA del frontend y API (versionadas en deploy/nginx)
         run: |
           EXT=/www/server/panel/vhost/nginx/extension/markenses.com.gt
-          ssh prod "mkdir -p $EXT"
+          API_EXT=/www/server/panel/vhost/nginx/extension/api.markenses.com.gt
+          ssh prod "mkdir -p $EXT $API_EXT"
           scp deploy/nginx/markenses-frontend-spa.conf "prod:$EXT/spa.conf"
+          scp deploy/nginx/markenses-api.conf "prod:$API_EXT/markenses.conf"
           # Acceso temporal por IP ya no se usa: se retira (idempotente)
           ssh prod "rm -f /www/server/panel/vhost/nginx/markenses-frontend.conf; \
             ufw delete allow 8090/tcp >/dev/null 2>&1 || true; \
             ufw delete allow 1337/tcp >/dev/null 2>&1 || true; \
             if /www/server/nginx/sbin/nginx -t; then /www/server/nginx/sbin/nginx -s reload; \
-            else rm -f $EXT/spa.conf; /www/server/nginx/sbin/nginx -s reload; exit 1; fi"
+            else rm -f $EXT/spa.conf $API_EXT/markenses.conf; /www/server/nginx/sbin/nginx -s reload; exit 1; fi"
 
       - name: Verificar producción
         run: |
@@ -183,6 +185,12 @@ jobs:
           curl -fsS -A "WhatsApp/2.23" https://markenses.com.gt/ | grep -q 'og:title'
           # El proxy de aaPanel usa "localhost" (IPv6 primero): el backend debe responder también en ::1
           ssh prod "curl -fsS -g -o /dev/null 'http://[::1]:1337/_health'"
+          # Archivos subidos servidos por nginx con rangos de bytes (video en iPhone/Safari)
+          upload=$(curl -fsS "https://api.markenses.com.gt/api/properties?populate[images][fields][0]=url" -g | grep -o '/uploads/[^"]*' | head -1)
+          if [ -n "$upload" ]; then
+            code=$(curl -s -o /dev/null -r 0-99 -w '%{http_code}' "https://api.markenses.com.gt$upload")
+            test "$code" = "206" || { echo "/uploads no soporta rangos (HTTP $code)"; exit 1; }
+          fi
           # Un 404 de Strapi debe llegar como 404 (no como 502 de nginx)
           for i in 1 2 3 4 5; do
             code=$(curl -s -o /dev/null -w '%{http_code}' https://api.markenses.com.gt/api/ruta-inexistente)

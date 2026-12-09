@@ -14,7 +14,16 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
   },
   'strapi::poweredBy',
   'strapi::query',
-  'strapi::body',
+  {
+    // Videos de la galería: hasta 300 MB por archivo (nginx también limita a 300m)
+    name: 'strapi::body',
+    config: {
+      formLimit: '300mb',
+      jsonLimit: '10mb',
+      textLimit: '10mb',
+      formidable: { maxFileSize: 300 * 1024 * 1024 },
+    },
+  },
   'strapi::session',
   'strapi::favicon',
   'strapi::public',

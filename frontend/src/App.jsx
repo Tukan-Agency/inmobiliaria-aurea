@@ -5,10 +5,11 @@ import Lightbox from 'yet-another-react-lightbox'
 import Counter from 'yet-another-react-lightbox/plugins/counter'
 import Fullscreen from 'yet-another-react-lightbox/plugins/fullscreen'
 import Thumbnails from 'yet-another-react-lightbox/plugins/thumbnails'
+import Video from 'yet-another-react-lightbox/plugins/video'
 import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { A11y, FreeMode, Keyboard, Navigation, Thumbs } from 'swiper/modules'
-import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, Images, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Search, Share2, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bath, BedDouble, ChevronDown, ChevronLeft, ChevronRight, FileDown, Heart, Images, LandPlot, MapPin, Maximize2, Menu, MessageCircle, Play, Search, Share2, SlidersHorizontal, X } from 'lucide-react'
 import { defaultSiteSettings, getProperties, getPromotion, getSiteSettings, plainText, shareImageUrl } from './api'
 import { getSpecifications } from './specifications'
 import 'swiper/css'
@@ -404,40 +405,51 @@ function Home({ properties }) {
 }
 
 // ---------- Galería: carrusel táctil (Swiper) + miniaturas + visor a pantalla completa ----------
+const pauseVideos = (root) => root?.querySelectorAll('video').forEach((video) => video.pause())
+
 function PropertyGallery({ property }) {
-  const images = property.images
+  const media = property.media?.length ? property.media : property.images.map((src) => ({ type: 'image', src, thumb: src }))
   const [thumbsSwiper, setThumbsSwiper] = useState(null)
   const [mainSwiper, setMainSwiper] = useState(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
-  const total = images.length
+  const total = media.length
   if (!total) return <div className="gallery gallery-empty"><Images /><span>Sin fotografías</span></div>
 
-  const openLightbox = () => setLightboxOpen(true)
+  const isVideoActive = media[activeIndex]?.type === 'video'
+  const openLightbox = () => {
+    pauseVideos(mainSwiper?.el)
+    setLightboxOpen(true)
+  }
   return <section className="gallery" aria-label={`Galería de ${property.title}`}>
-    <div className="gallery-stage">
+    <div className={`gallery-stage${isVideoActive ? ' is-video' : ''}`}>
       <Swiper
         modules={[Navigation, Keyboard, Thumbs, A11y]}
         onSwiper={setMainSwiper}
-        onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
+        onSlideChange={(swiper) => { setActiveIndex(swiper.realIndex); pauseVideos(swiper.el) }}
         thumbs={{ swiper: thumbsSwiper && !thumbsSwiper.destroyed ? thumbsSwiper : null }}
         keyboard={{ enabled: true }}
         spaceBetween={0}
         speed={450}
         grabCursor
-        a11y={{ prevSlideMessage: 'Foto anterior', nextSlideMessage: 'Foto siguiente', slideLabelMessage: 'Foto {{index}} de {{slidesLength}}' }}
+        a11y={{ prevSlideMessage: 'Anterior', nextSlideMessage: 'Siguiente', slideLabelMessage: 'Elemento {{index}} de {{slidesLength}}' }}
         className="gallery-main"
       >
-        {images.map((src, index) => <SwiperSlide key={`${src}-${index}`}>
-          <button type="button" className="gallery-slide" onClick={openLightbox} aria-label={`Ampliar foto ${index + 1} de ${total}`}>
-            <span className="gallery-backdrop" style={{ backgroundImage: `url("${src}")` }} aria-hidden="true" />
-            <img src={src} alt={`${property.title} - foto ${index + 1}`} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index === 0 ? 'high' : 'auto'} />
-          </button>
+        {media.map((item, index) => <SwiperSlide key={`${item.src}-${index}`}>
+          {item.type === 'video'
+            ? <div className="gallery-slide gallery-video">
+              {/* El video no arrastra el carrusel para no chocar con sus controles; se navega con flechas o miniaturas */}
+              <video className="swiper-no-swiping" src={`${item.src}#t=0.1`} controls playsInline preload="metadata" aria-label={`${property.title} - video ${index + 1}`}><source src={item.src} type={item.mime} /></video>
+            </div>
+            : <button type="button" className="gallery-slide" onClick={openLightbox} aria-label={`Ampliar foto ${index + 1} de ${total}`}>
+              <span className="gallery-backdrop" style={{ backgroundImage: `url("${item.src}")` }} aria-hidden="true" />
+              <img src={item.src} alt={`${property.title} - foto ${index + 1}`} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index === 0 ? 'high' : 'auto'} />
+            </button>}
         </SwiperSlide>)}
       </Swiper>
       {total > 1 && <>
-        <button type="button" className="gallery-arrow prev" onClick={() => mainSwiper?.slidePrev()} disabled={activeIndex === 0} aria-label="Foto anterior"><ChevronLeft /></button>
-        <button type="button" className="gallery-arrow next" onClick={() => mainSwiper?.slideNext()} disabled={activeIndex === total - 1} aria-label="Foto siguiente"><ChevronRight /></button>
+        <button type="button" className="gallery-arrow prev" onClick={() => mainSwiper?.slidePrev()} disabled={activeIndex === 0} aria-label="Anterior"><ChevronLeft /></button>
+        <button type="button" className="gallery-arrow next" onClick={() => mainSwiper?.slideNext()} disabled={activeIndex === total - 1} aria-label="Siguiente"><ChevronRight /></button>
       </>}
       <span className="gallery-counter">{activeIndex + 1} / {total}</span>
       <button type="button" className="gallery-expand" onClick={openLightbox}><Maximize2 size={16} /> Ver en pantalla completa</button>
@@ -452,8 +464,10 @@ function PropertyGallery({ property }) {
       spaceBetween={10}
       className="gallery-thumbs"
     >
-      {images.map((src, index) => <SwiperSlide key={`${src}-thumb-${index}`}>
-        <img src={property.thumbs?.[index] || src} alt="" loading="lazy" decoding="async" />
+      {media.map((item, index) => <SwiperSlide key={`${item.src}-thumb-${index}`} className={item.type === 'video' ? 'is-video' : undefined}>
+        {item.type === 'video'
+          ? <><video src={`${item.src}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} /><span className="thumb-play" aria-label="Video"><Play size={18} fill="currentColor" /></span></>
+          : <img src={item.thumb || item.src} alt="" loading="lazy" decoding="async" />}
       </SwiperSlide>)}
     </Swiper>}
 
@@ -461,10 +475,13 @@ function PropertyGallery({ property }) {
       open={lightboxOpen}
       close={() => setLightboxOpen(false)}
       index={activeIndex}
-      slides={images.map((src, index) => ({ src, alt: `${property.title} - foto ${index + 1}` }))}
-      plugins={[Counter, Fullscreen, Zoom, Thumbnails]}
+      slides={media.map((item, index) => item.type === 'video'
+        ? { type: 'video', sources: [{ src: item.src, type: item.mime }], width: 1920, height: 1080 }
+        : { src: item.src, alt: `${property.title} - foto ${index + 1}` })}
+      plugins={[Counter, Fullscreen, Video, Zoom, Thumbnails]}
       on={{ view: ({ index }) => { setActiveIndex(index); mainSwiper?.slideTo(index, 0) } }}
       counter={{ container: { style: { top: 'unset', bottom: 0 } } }}
+      video={{ controls: true, playsInline: true, autoPlay: true, preload: 'metadata' }}
       zoom={{ maxZoomPixelRatio: 3, zoomInMultiplier: 2, scrollToZoom: true, doubleClickMaxStops: 2 }}
       thumbnails={{ position: 'bottom', width: 96, height: 64, border: 0, borderRadius: 6, padding: 0, gap: 10, imageFit: 'cover', vignette: false, showToggle: true, hidden: window.innerWidth < 800 }}
       carousel={{ finite: total <= 1, preload: 2, padding: window.innerWidth < 800 ? '8px' : '24px', spacing: '8%', imageFit: 'contain' }}

@@ -24,7 +24,7 @@ const spanishLabels: Record<string, Record<string, FieldLabel>> = {
     featured: { label: 'Publicacion destacada' },
     amenities: { label: 'Características rápidas', description: 'Escribe una característica y presiona Enter' },
     specifications: { label: 'Datos principales con icono', description: 'Agrega el valor visible y el identificador de Iconify' },
-    images: { label: 'Galería de imágenes', description: 'Carga y ordena las fotografías. Se optimizan automáticamente al subirlas' },
+    images: { label: 'Galería de imágenes y videos', description: 'Carga y ordena fotos y videos (MP4, hasta 300 MB). Las fotos se optimizan al subirlas; los videos se guardan tal cual' },
     seoTitle: { label: 'Título SEO (opcional)', description: 'Máx. 60-70 caracteres. Si se deja vacío se usa el título', placeholder: 'Ej. Lotes en venta en San Pablo, San Marcos' },
     seoDescription: { label: 'Descripción SEO (opcional)', description: 'Máx. 150-160 caracteres. Aparece en Google y al compartir en WhatsApp/Facebook' },
     externalImages: { label: 'Imagenes externas internas', visible: false },

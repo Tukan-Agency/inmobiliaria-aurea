@@ -40,7 +40,7 @@ export type SocialProperty = {
   location?: string;
   address?: string;
   updatedAt?: string;
-  images?: { url: string }[];
+  images?: { url: string; mime?: string | null }[];
   externalImages?: unknown;
   specifications?: { value?: string; icon?: string }[];
 };
@@ -180,8 +180,13 @@ function brandIcon() {
   return iconDataUri;
 }
 
+// Solo fotos: los videos de la galería no se usan en portadas ni posts
+const isVideo = (url: string, mime?: string | null) => /^video\//.test(mime || '') || /\.(mp4|m4v|mov|webm|ogv)(\?|$)/i.test(url);
+
 export function propertyImageUrls(property: SocialProperty) {
-  const uploaded = (property.images || []).map((image) => image?.url).filter(Boolean) as string[];
+  const uploaded = (property.images || [])
+    .filter((image) => image?.url && !isVideo(image.url, image.mime))
+    .map((image) => image.url);
   if (uploaded.length) return uploaded;
   const external = Array.isArray(property.externalImages) ? property.externalImages : [];
   return external

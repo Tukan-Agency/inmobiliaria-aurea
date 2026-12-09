@@ -47,11 +47,22 @@ const imageUrl = (image) => {
   return url.startsWith('http') ? url : `${API_URL}${url}`
 }
 
+const isVideoMedia = (media) => /^video\//.test(media?.mime || '') || /\.(mp4|m4v|mov|webm|ogv)(\?|$)/i.test(media?.url || '')
+
+// Galería mixta: fotos y videos en el orden de Strapi
+const mediaItem = (media) => isVideoMedia(media)
+  ? { type: 'video', src: absoluteUrl(media.url), mime: media.mime || 'video/mp4' }
+  : { type: 'image', src: imageUrl(media), thumb: thumbUrl(media) || imageUrl(media) }
+
 const normalize = (item) => {
   const data = item.attributes || item
-  const imageItems = data.images?.data || data.images || []
+  const mediaItems = data.images?.data || data.images || []
+  // "images" son solo fotos (tarjetas, PDF, SEO); "media" incluye videos para la galería
+  const imageItems = mediaItems.filter((media) => !isVideoMedia(media))
   const managedImages = imageItems.map(imageUrl).filter(Boolean)
   const managedThumbs = imageItems.map((image) => thumbUrl(image) || imageUrl(image)).filter(Boolean)
+  const managedMedia = mediaItems.map(mediaItem).filter((media) => media.src)
+  const externalImages = Array.isArray(data.externalImages) ? data.externalImages : []
   return {
     ...data,
     id: item.documentId || item.id,
@@ -60,8 +71,9 @@ const normalize = (item) => {
     status: data.availability || data.status,
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
     specifications: Array.isArray(data.specifications) ? data.specifications : [],
-    images: managedImages.length ? managedImages : (data.externalImages || []),
-    thumbs: managedImages.length ? managedThumbs : (data.externalImages || []),
+    images: managedImages.length ? managedImages : externalImages,
+    thumbs: managedImages.length ? managedThumbs : externalImages,
+    media: managedMedia.length ? managedMedia : externalImages.map((src) => ({ type: 'image', src, thumb: src })),
   }
 }
 
