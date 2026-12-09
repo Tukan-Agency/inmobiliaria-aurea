@@ -3,7 +3,19 @@ import type { Core } from '@strapi/strapi';
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewares => [
   'strapi::logger',
   'strapi::errors',
-  'strapi::security',
+  {
+    name: 'strapi::security',
+    config: {
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          // Vista previa de iconos de Iconify en el panel (selector de iconos)
+          'img-src': ["'self'", 'data:', 'blob:', 'https://market-assets.strapi.io', 'https://api.iconify.design'],
+          'connect-src': ["'self'", 'https:'],
+        },
+      },
+    },
+  },
   {
     name: 'strapi::cors',
     config: {

@@ -21,6 +21,21 @@ export default {
         Input: async () => import('./components/ChipsInput'),
       },
     });
+    app.customFields.register({
+      name: 'icon',
+      type: 'string',
+      intlLabel: {
+        id: 'markenses.icon.label',
+        defaultMessage: 'Icono',
+      },
+      intlDescription: {
+        id: 'markenses.icon.description',
+        defaultMessage: 'Buscador de iconos de Iconify',
+      },
+      components: {
+        Input: async () => import('./components/IconPickerInput') as any,
+      },
+    });
   },
   bootstrap(app: StrapiApp) {
     // Panel para descargar los posts de redes sociales de cada publicación

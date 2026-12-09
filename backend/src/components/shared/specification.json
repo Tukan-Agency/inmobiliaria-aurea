@@ -11,7 +11,8 @@
       "required": true
     },
     "icon": {
-      "type": "string",
+      "type": "customField",
+      "customField": "global::icon",
       "required": true,
       "default": "solar:info-circle-outline"
     }

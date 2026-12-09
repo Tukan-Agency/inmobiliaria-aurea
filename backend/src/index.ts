@@ -93,7 +93,7 @@ async function localizeContentManager(strapi: Core.Strapi) {
     const configuration = await componentService.findConfiguration(component);
     const labels: Record<string, FieldLabel> = {
       value: { label: 'Valor', placeholder: 'Ej. Alumbrado público' },
-      icon: { label: 'Icono de Iconify', description: 'Ej. akar-icons:light-bulb · busca iconos en icon-sets.iconify.design' },
+      icon: { label: 'Icono', description: 'Pulsa "Buscar icono" y escribe en español (casa, agua, luz, carretera…). También puedes pegar un código como solar:home-2-outline' },
     };
     for (const [name, options] of Object.entries(labels)) {
       if (!configuration.metadatas[name]) continue;
@@ -120,6 +120,12 @@ export default {
     strapi.customFields.register({
       name: 'chips',
       type: 'json',
+      inputSize: { default: 12, isResizable: true },
+    });
+    // Selector de iconos de Iconify (se guarda como texto "prefijo:nombre")
+    strapi.customFields.register({
+      name: 'icon',
+      type: 'string',
       inputSize: { default: 12, isResizable: true },
     });
   },
